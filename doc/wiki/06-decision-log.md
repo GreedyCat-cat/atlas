@@ -97,10 +97,10 @@
 
 ---
 
-## ADR-012 · 未初始化 Git 不擅自 init
+## ADR-012 · Git 初始化时机
 
-**决策**：当前工作区不是 git 仓库；在用户明确要求前不执行 `git init` / 不创建提交。
-**影响**：回滚依赖文件级备份；`BUILD_STATE.md` 成为唯一进度真相。
+**初始决策**：工作区不是 git 仓库时，不擅自 `git init`。
+**更新（2026-11-28）**：用户明确要求后已执行 `git init` 并创建首个提交 `855ea75`（Phase 0 + Phase 1）。此后每个 Phase 结束创建独立提交，提交信息使用 `phase-N: <摘要>`。
 
 ---
 
@@ -125,3 +125,27 @@
 **背景**：`local_auth_android:compileDebugKotlin` 在 Windows 上偶发 `Could not close incremental caches`（文件被占用）。
 **决策**：`android/gradle.properties` 增加 `kotlin.incremental=false`。
 **代价**：插件模块全量编译，首次构建变慢；对本项目（插件数量少）可接受。
+
+---
+
+## ADR-016 · 近白画布上的着色器：改用局部冷调折射
+
+**背景**：Impeller 下 `BlendMode.plus` 的加光在 `#F4F8FB` 近白背景上几乎不可见（实测两帧差异仅 0.255/765）。
+**决策**：着色器输出改为「仅在触摸水波与陀螺仪光带处叠加冰蓝折射色」（`alpha ≤ 0.36`），其余表面完全透明；水波以 `exp(-dist*5.5)` 快速衰减，抬手后 `uTouch` 移出卡片。
+**效果**：卡片保持白色玻璃主调，触摸点出现局部光晕；不会把整张卡片染蓝（该方案曾出现，已废弃）。
+
+---
+
+## ADR-017 · 焦点层双层绘制
+
+**背景**：玻璃着色器画在内容之下时，几乎被输入框、按钮遮挡，只看得到边缘。
+**决策**：内容下方一层强度 1.0，内容上方再叠一层强度 0.28（`IgnorePointer`），让反射掠过控件表面。
+**约束**：同屏最多一个聚焦卡片；上层强度不得超过 0.3，避免降低文字对比度。
+
+---
+
+## ADR-018 · FLAG_SECURE 的关闭不持久化
+
+**背景**：Phase 2 视觉验收需要临时允许截图。若把 `flag_secure=false` 写入 SharedPreferences，后续普通构建会忘记重新开启防截屏（实测发生）。
+**决策**：`setFlagSecure` 只作用于当前会话与当前窗口，不写任何持久化存储；`ATLAS_ALLOW_SCREENSHOTS` 仅在 debug 构建 + 显式 define 时调用。
+**验证**：QA 构建截图后重装普通构建，`adb screencap` 再次全黑。

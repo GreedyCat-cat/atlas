@@ -79,3 +79,44 @@ Layer 3 描边：1px 线性渐变 左上 #FFFFFF@85% → 右下 #BAE6FD@15%
 * 点击 = 翻转；左滑 = 切小号；长按 = 扇形展开。
 * 用 `RawGestureDetector` 仲裁：水平位移 > 12dp 判滑动；按下 > 380ms 未移动判长按；其余判点击。
 * 列表滚动优先于卡内横滑（垂直位移 > 水平位移 1.5 倍时交还滚动）。
+
+## 9. 实现落点（Phase 2 已落地）
+
+| 主题 | 文件 |
+| :--- | :--- |
+| 色板令牌 | `lib/core/theme/atlas_palette.dart` |
+| 排版（含等宽数字） | `lib/core/theme/atlas_typography.dart` |
+| 动效令牌 | `lib/core/theme/atlas_motion.dart` |
+| Ambient Tint | `lib/core/theme/ambient_tint.dart` |
+| GLSL | `shaders/liquid_glass.frag` |
+| 静态玻璃层 | `lib/shared/glass/glass_surface_painter.dart` |
+| 焦点玻璃层 | `lib/shared/glass/liquid_glass_focus_painter.dart` |
+| 卡片 | `lib/shared/glass/liquid_glass_card.dart` |
+| 画布 | `lib/shared/glass/atlas_canvas.dart` |
+
+### 9.1 Shader Uniform 契约
+
+| 下标 | Uniform | 说明 |
+| :--- | :--- | :--- |
+| 0,1 | `uSize` | 卡片像素尺寸 |
+| 2 | `uTime` | 秒（动画控制器 12s 周期） |
+| 3,4 | `uTouch` | 手指归一化坐标；抬手后置为 `(0.5, -0.4)` 使水波离场 |
+| 5,6 | `uTilt` | 加速度计换算的倾角（-1..1） |
+| 7,8,9 | `uTint` | 环境色 RGB |
+| 10 | `uIntensity` | 下层 1.0 / 上层 0.28 |
+
+### 9.2 双层焦点策略
+
+* 内容之下：完整强度（透过输入框边缘的可视区域渗出玻璃感）；
+* 内容之上：0.28 强度（掠过按钮与输入框的镜面反射）；
+* 两层共用同一 `ValueNotifier`（touch/tilt）与动画时钟，`CustomPainter.repaint` 驱动，不重建 Widget；
+* 抬手后水波中心移出卡片，表面回到静态玻璃，只保留陀螺仪扫光。
+
+### 9.3 QA 截图开关
+
+```powershell
+flutter build apk --debug --dart-define=ATLAS_ALLOW_SCREENSHOTS=true
+```
+
+* 仅在 `kDebugMode` 且显式传入该 define 时调用 `setFlagSecure(false)`；
+* 原生侧**不持久化**关闭状态，进程重启即恢复防截屏（ADR-018）。

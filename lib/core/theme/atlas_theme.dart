@@ -1,8 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'atlas_palette.dart';
+import 'atlas_typography.dart';
 
-/// 全局主题。Phase 2 会在此基础上补全排版、玻璃材质与等宽数字规范。
+/// 全局主题：色彩、排版与表单控件外观。
 abstract final class AtlasTheme {
   static ThemeData light() {
     final ColorScheme scheme =
@@ -18,15 +19,13 @@ abstract final class AtlasTheme {
           error: AtlasPalette.danger,
         );
 
-    final TextTheme textTheme = Typography.material2021().black.apply(
-      bodyColor: AtlasPalette.ink,
-      displayColor: AtlasPalette.ink,
-    );
+    final TextTheme textTheme = AtlasTypography.textTheme();
 
     return ThemeData(
       useMaterial3: true,
       colorScheme: scheme,
-      scaffoldBackgroundColor: AtlasPalette.canvas,
+      // 画布由 AtlasCanvas 负责绘制，Scaffold 保持透明以透出晨雾渐变。
+      scaffoldBackgroundColor: Colors.transparent,
       textTheme: textTheme,
       inputDecorationTheme: InputDecorationTheme(
         filled: true,

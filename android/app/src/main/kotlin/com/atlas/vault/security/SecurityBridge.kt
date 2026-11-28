@@ -35,21 +35,22 @@ class SecurityBridge(
 ) : MethodChannel.MethodCallHandler {
 
     private val channel = MethodChannel(messenger, "atlas/security")
-    private val prefs = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     private val biometricKeyStore = BiometricKeyStore(activity)
     private var activePrompt: BiometricPrompt? = null
+    private var flagSecureEnabled: Boolean = true
 
     init {
         channel.setMethodCallHandler(this)
     }
 
-    fun isFlagSecureEnabled(): Boolean = prefs.getBoolean(PREF_FLAG_SECURE, true)
+    fun isFlagSecureEnabled(): Boolean = flagSecureEnabled
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
             "setFlagSecure" -> {
+                // 仅作用于当前会话，绝不持久化：
+                // 否则 QA 截图开关会污染后续构建，导致下次启动忘记开启防截屏。
                 val enabled = call.argument<Boolean>("enabled") ?: true
-                prefs.edit().putBoolean(PREF_FLAG_SECURE, enabled).apply()
                 applyFlagSecure(enabled)
                 result.success(true)
             }
@@ -107,6 +108,7 @@ class SecurityBridge(
     }
 
     private fun applyFlagSecure(enabled: Boolean) {
+        flagSecureEnabled = enabled
         activity.runOnUiThread {
             if (enabled) {
                 activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
@@ -301,8 +303,6 @@ class SecurityBridge(
             .build()
 
     companion object {
-        private const val PREFS = "atlas_security"
-        private const val PREF_FLAG_SECURE = "flag_secure"
         private const val CLIP_LABEL = "Atlas"
         private const val EXTRA_IS_SENSITIVE = "android.content.extra.IS_SENSITIVE"
     }

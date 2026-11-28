@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/theme/atlas_theme.dart';
+import '../shared/glass/atlas_canvas.dart';
 import 'vault_gate.dart';
 
 class AtlasApp extends StatelessWidget {
@@ -12,7 +13,7 @@ class AtlasApp extends StatelessWidget {
       title: 'Atlas',
       debugShowCheckedModeBanner: false,
       theme: AtlasTheme.light(),
-      home: const VaultGate(),
+      home: const AtlasCanvas(child: VaultGate()),
     );
   }
 }

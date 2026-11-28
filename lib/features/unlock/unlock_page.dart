@@ -89,6 +89,7 @@ class _UnlockPageState extends ConsumerState<UnlockPage>
                   const SizedBox(height: 32),
                   GlassPanel(
                     padding: const EdgeInsets.fromLTRB(22, 22, 22, 20),
+                    focused: true,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: <Widget>[

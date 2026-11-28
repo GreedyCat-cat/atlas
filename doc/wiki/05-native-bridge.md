@@ -22,7 +22,7 @@
 | 文件 | 职责 |
 | :--- | :--- |
 | `MainActivity.kt` | 继承 `FlutterFragmentActivity`（BiometricPrompt 需要 FragmentActivity 宿主）；注册通道、`FLAG_SECURE`、生命周期转发、`setRecentsScreenshotEnabled(false)` |
-| `security/SecurityBridge.kt` | 防截屏开关、剪贴板敏感标记（`android.content.extra.IS_SENSITIVE`）、BiometricPrompt 封装 |
+| `security/SecurityBridge.kt` | 防截屏开关（仅当前会话生效，不持久化）、剪贴板敏感标记（`android.content.extra.IS_SENSITIVE`）、BiometricPrompt 封装 |
 | `security/BiometricKeyStore.kt` | Keystore AES-256-GCM（`atlas_dek_wrap_v1`，`AUTH_BIOMETRIC_STRONG`，新增指纹即失效）；落盘 `[1B 版本][12B IV][CT‖Tag]` |
 | `packages/InstalledAppsBridge.kt` | `PackageManager` 列表 + 图标 PNG 缓存 |
 | `autofill/AtlasAutofillService.kt` | 系统自动填充 |

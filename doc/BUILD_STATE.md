@@ -11,7 +11,7 @@
 | :--- | :--- | :--- | :--- |
 | 0 工具链武装 | Tooling Scout | ✅ 完成 | MCP ×4、Skill ×5（双写）、门禁脚本、Wiki 骨架 |
 | 1 脚手架与安全存储 | Architect + Android Native | ✅ 完成 | SQLCipher 加密库、双金库密钥体系、SecureBuffer、FLAG_SECURE、初始化/解锁页 |
-| 2 设计系统与着色器 | Shader & UI Craft | ⬜ 未开始 | 色板/字体、`liquid_glass.frag`、`LiquidGlassCard` |
+| 2 设计系统与着色器 | Shader & UI Craft | ✅ 完成 | 排版/动效/Ambient Tint、`liquid_glass.frag`、`LiquidGlassCard`、晨雾画布 |
 | 3 卡包与原生快捷呼出 | Core Feature + Android Native | ⬜ 未开始 | 三级 Logo、堆叠/轮播、3D 翻转、多小号、Autofill、Quick Tile |
 | 4 星图与安全工具 | Core Feature | ⬜ 未开始 | 双环星图、Blast Radius、核销清单、TOTP、密码生成器 |
 | 5 容灾与小组件 | Architect + Android Native | ⬜ 未开始 | `.atlas` 备份、Air-Bridge、晴雨表、应急卡 PDF、桌面小组件 |
@@ -121,6 +121,31 @@ SQLCipher 打开序列（必须保持顺序）：`PRAGMA key = "x'…'"` → `ci
 | `android/build.gradle.kts` | 修正为 Kotlin DSL 的阿里云镜像仓库声明 |
 | `android/gradle.properties` | `kotlin.incremental=false`（规避 Windows 增量缓存锁冲突） |
 
+### 4.6 设计系统与玻璃组件（Phase 2）
+
+| 文件 | 契约 |
+| :--- | :--- |
+| `lib/core/theme/atlas_palette.dart` | 7 个 PRD 色值常量 + `cardAspectRatio = 1.586`、`cardRadius = 24`、`thumbIslandInset = 16` |
+| `lib/core/theme/atlas_typography.dart` | `textTheme()`；`otpCode()`（34sp + 等宽数字）、`timer()`、`maskedAccount()`；`tabularFigures` 常量 |
+| `lib/core/theme/atlas_motion.dart` | `flip 420ms`、`fanOut 320ms`、`focus 180ms`、`migration 280ms`、`breath 2400ms`、`blastPulse 900ms` |
+| `lib/core/theme/ambient_tint.dart` | `fromHue()`/`fromSource()`（S=0.15, L=0.96）、`veil(tint, amount)` |
+| `lib/core/theme/atlas_theme.dart` | 透明 Scaffold + 排版 + 表单主题（画布由 `AtlasCanvas` 承担） |
+| `shaders/liquid_glass.frag` | 11 个 float uniform：`uSize(0,1)`、`uTime(2)`、`uTouch(3,4)`、`uTilt(5,6)`、`uTint(7,8,9)`、`uIntensity(10)` |
+| `lib/shared/glass/liquid_glass_program.dart` | `LiquidGlassProgram.load()`（全局缓存，失败返回 null）；`writeLiquidGlassUniforms()` |
+| `lib/shared/glass/glass_surface_painter.dart` | 静态层：Ambient Tint 渐变 + 噪点平铺 + 1px 菲涅尔描边 + 顶部脊线 |
+| `lib/shared/glass/liquid_glass_focus_painter.dart` | 焦点层：`repaint: merge(clock, touch, tilt)`，不触发 Widget 重建 |
+| `lib/shared/glass/liquid_glass_card.dart` | `LiquidGlassCard({child, tint, radius, padding, focused, onTap})`；抬手后水波中心移出卡片 |
+| `lib/shared/glass/glass_panel.dart` | 旧 API 保留，内部委托 `LiquidGlassCard` |
+| `lib/shared/glass/atlas_canvas.dart` | 晨雾渐变 + 两团静止光晕 |
+| `lib/shared/glass/atlas_noise_texture.dart` | `ensureLoaded()`；128×128 全项目共享一张噪点纹理 |
+| `assets/noise/noise_128.png` | 由固定种子生成的灰度噪点 |
+
+### 4.7 依赖（Phase 2 新增）
+
+| 包 | 版本 | 用途 |
+| :--- | :--- | :--- |
+| `sensors_plus` | 7.1.1 | 加速度计 → 陀螺仪倾角扫光（33ms 采样，仅聚焦卡片订阅） |
+
 ---
 
 ## 5. Riverpod Provider 注册表
@@ -146,6 +171,7 @@ SQLCipher 打开序列（必须保持顺序）：`PRAGMA key = "x'…'"` → `ci
 | `cryptography` | 2.9.0 | Argon2id / AES-256-GCM |
 | `local_auth` | 3.0.2 | 已引入（当前生物识别走原生 Keystore 通道，包暂未直接调用） |
 | `crypto` | 3.0.8 | Phase 4 TOTP 预留 |
+| `sensors_plus` | 7.1.1 | 陀螺仪倾角 → 玻璃扫光 |
 | `flutter_svg` | 2.5.1 | 品牌 SVG |
 | `path` / `path_provider` | 1.9.1 / 2.1.6 | 路径 |
 | `uuid` | 4.6.0 | 主键 |
@@ -164,7 +190,10 @@ Phase 2–5 待加入：`sensors_plus`、`pdf`、`printing`、`mobile_scanner`�
 4. **SQLCipher 走 sqlite3 hooks + GitHub 镜像**：`url_pattern` 指向 `gh-proxy.com`，下载内容仍由包内 sha256 校验（ADR-003）。
 5. **Material 入口**：全项目 `package:material_ui/material_ui.dart`（ADR-004）。
 6. **数据库在后台 isolate**：`NativeDatabase.createInBackground`，锁定时 `close()` 并销毁 DEK。
-7. **未初始化 Git**：工作区仍非 git 仓库；未执行 `git init`（ADR-012）。
+7. **Git 已初始化**：用户确认后执行 `git init`，Phase 0+1 为首个提交 `855ea75`；此后每个 Phase 结束创建独立提交。
+8. **近白画布上的着色器策略**：加光（`BlendMode.plus`）在 `#F4F8FB` 上几乎不可见，改为「仅在触摸水波与陀螺仪光带处叠加冷调折射色」；水波以 `exp(-dist*5.5)` 快速衰减，抬手后把 `uTouch` 移出卡片，表面回到干净玻璃态（ADR-016）。
+9. **焦点层双层绘制**：内容之下强度 1.0、内容之上强度 0.28（仅掠过输入框/按钮表面），既能看到玻璃反射，又不损害文字对比度（ADR-017）。
+10. **QA 截图开关**：`--dart-define=ATLAS_ALLOW_SCREENSHOTS=true` 仅在 debug 构建生效，且 `FLAG_SECURE` 关闭**只作用于当前会话、不再持久化**，避免污染后续构建（ADR-018）。
 
 ---
 
@@ -202,6 +231,18 @@ adb -s 192.168.10.10:34057 install -r build/app/outputs/flutter-apk/app-debug.ap
 | 锁定/解锁 | 「立即锁定」→ 输入口令 → 重新进入卡包，会话重建成功 |
 | 渲染后端 | Impeller Vulkan（`android_context_vk_impeller.cc` 日志确认） |
 
+### 9.1 Phase 2 验收证据
+
+| 项目 | 结果 |
+| :--- | :--- |
+| `flutter analyze --fatal-infos` | **0 issue** |
+| `flutter test` | **18/18 通过**（新增 Ambient Tint、排版等宽数字、玻璃卡片静态/聚焦降级） |
+| 着色器编译 | `build/.../flutter_assets/shaders/liquid_glass.frag` 产物存在，APK 构建通过 |
+| 着色器运行 | logcat：`Atlas: liquid_glass shader ready`；无 GLSL/Impeller 报错 |
+| 动画证据 | 面板区域连续两帧平均通道差 `0.255`，同帧背景区域为 `0`（仅焦点层在动） |
+| 视觉验收 | QA 构建截图：晨雾画布、玻璃面板、触摸点局部冰蓝光晕、文字清晰；`ATLAS_ALLOW_SCREENSHOTS` 仅用于该次构建 |
+| 防截屏回归 | 恢复普通构建后 `adb screencap` 再次全黑（9 KB），确认截图开关不持久化 |
+
 ---
 
 ## 10. 风险与待决事项
@@ -216,6 +257,9 @@ adb -s 192.168.10.10:34057 install -r build/app/outputs/flutter-apk/app-debug.ap
 | R6 | 测试机无 Class 3 生物识别 | ⚠️ 未真机验证 | 生物识别绑定/解封逻辑仅单元与编译级验证，需真指纹设备复测 |
 | R7 | 伪装金库未在真机端到端创建 | ⚠️ 部分验证 | 单元测试覆盖双库路由；Phase 2 补真机双库验收 |
 | R8 | Windows Kotlin 增量缓存偶发锁冲突 | ✅ 已缓解 | `kotlin.incremental=false` |
+| R9 | 近白背景下加光着色器不可见 | ✅ 已解决 | 改为局部冷调折射带（ADR-016） |
+| R10 | QA 截图开关可能遗留关闭防截屏 | ✅ 已解决 | 关闭仅当次会话生效，不落盘（ADR-018），并已回归验证 |
+| R11 | 聚焦态双层着色器在低端机的开销 | ⚠️ 待压测 | Phase 6 用 profile 模式测 FrameTiming；必要时把上层强度层降为静态渐变 |
 
 ---
 
@@ -225,3 +269,4 @@ adb -s 192.168.10.10:34057 install -r build/app/outputs/flutter-apk/app-debug.ap
 | :--- | :--- | :--- |
 | 2026-11-28 | 0 | 建立账本；登记工具链、命名裁决、依赖目标版本、风险 R1–R5 |
 | 2026-11-28 | 1 | 落地 SQLCipher 加密库与双金库密钥体系、SecureBuffer、剪贴板守卫、FLAG_SECURE、初始化/解锁/卡包骨架；真机验收通过；补充 R6–R8 |
+| 2026-11-28 | 2 | 建立排版/动效/Ambient Tint 令牌；`liquid_glass.frag`（水波 + 陀螺仪扫光）落地并在真机加载；`LiquidGlassCard` 双层玻璃；晨雾画布；修复截图开关持久化缺陷；补充 R9–R11 |
