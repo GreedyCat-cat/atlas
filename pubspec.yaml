@@ -1,0 +1,57 @@
+name: atlas
+description: "Atlas — 数字身份星图与液态玻璃金库（纯本地离线账号管理）"
+publish_to: 'none'
+
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.14.0
+
+# SQLCipher 通过 sqlite3 的 build hooks 提供（sqlcipher_flutter_libs 已 EOL）。
+# 官方二进制托管在 GitHub Releases，本机直连会超时，因此走只读镜像；
+# 下载内容仍由 sqlite3 包内置的 sha256 清单校验，镜像无法篡改。
+# 降级顺序（见 doc/wiki/06-decision-log.md ADR-003）：sqlcipher -> sqlite3mc -> source
+hooks:
+  user_defines:
+    sqlite3:
+      source: sqlcipher
+      url_pattern: "https://gh-proxy.com/https://github.com/simolus3/sqlite3.dart/releases/download/$RELEASE_TAG/$FILENAME"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # UI 基础（Flutter 3.50 起 package:flutter/material.dart 已废弃）
+  material_ui: ^1.11.1
+  cupertino_icons: ^1.0.8
+  flutter_svg: ^2.5.1
+
+  # 状态管理
+  flutter_riverpod: ^3.5.0
+
+  # 加密数据库
+  drift: ^2.35.4
+  sqlite3: ^3.9.2
+  path: ^1.9.0
+  path_provider: ^2.1.6
+
+  # 密码学与生物识别
+  cryptography: ^2.9.0
+  local_auth: ^3.0.2
+  crypto: ^3.0.8
+
+  # 通用
+  uuid: ^4.6.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  build_runner: ^2.17.1
+  drift_dev: ^2.35.3
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    - assets/logo/

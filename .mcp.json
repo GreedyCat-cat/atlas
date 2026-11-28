@@ -1,0 +1,27 @@
+{
+  "mcpServers": {
+    "dart-tooling": {
+      "command": "dart",
+      "args": ["mcp-server"],
+      "env": {
+        "DART_ROOT": "E:\\Development\\flutter\\bin\\cache\\dart-sdk",
+        "FLUTTER_ROOT": "E:\\Development\\flutter"
+      }
+    },
+    "context7": {
+      "command": "npx",
+      "args": ["-y", "@upstash/context7-mcp@4.9.1"]
+    },
+    "sequential-thinking": {
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-sequential-thinking@2.2.0"]
+    },
+    "android-debug": {
+      "command": "npx",
+      "args": ["-y", "@mobilenext/mobile-mcp@1.0.20"],
+      "env": {
+        "ANDROID_HOME": "E:\\Development\\Android\\Sdk"
+      }
+    }
+  }
+}

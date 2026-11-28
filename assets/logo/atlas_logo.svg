@@ -1,0 +1,37 @@
+<svg width="512" height="512" viewBox="0 0 512 512" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bgGrad" x1="64" y1="32" x2="448" y2="480" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F4F8FB" />
+      <stop offset="100%" stop-color="#DCEEFB" />
+    </linearGradient>
+
+    <linearGradient id="mintGlass" x1="140" y1="120" x2="360" y2="390" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#34D399" stop-opacity="0.85" />
+      <stop offset="100%" stop-color="#059669" stop-opacity="0.65" />
+    </linearGradient>
+
+    <linearGradient id="skyGlass" x1="160" y1="100" x2="350" y2="400" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.90" />
+      <stop offset="100%" stop-color="#0284C7" stop-opacity="0.72" />
+    </linearGradient>
+
+    <linearGradient id="edgeHighlight" x1="120" y1="100" x2="380" y2="410" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.9" />
+      <stop offset="50%" stop-color="#FFFFFF" stop-opacity="0.25" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.7" />
+    </linearGradient>
+  </defs>
+
+  <rect width="512" height="512" rx="116" fill="url(#bgGrad)" />
+
+  <path d="M116 306C92 272 138 214 226 178C314 142 396 144 416 180" stroke="url(#mintGlass)" stroke-width="26" stroke-linecap="round" />
+
+  <path d="M256 108L142 388H204L286 182L256 108Z" fill="url(#mintGlass)" stroke="url(#edgeHighlight)" stroke-width="2.5" />
+
+  <path d="M256 108L370 388H308L276 306H202L222 256H256L226 182L256 108Z" fill="url(#skyGlass)" stroke="url(#edgeHighlight)" stroke-width="2.5" />
+
+  <path d="M416 180C436 216 382 276 294 312C206 348 140 340 116 306" stroke="url(#skyGlass)" stroke-width="26" stroke-linecap="round" />
+
+  <circle cx="384" cy="166" r="22" fill="#FFFFFF" fill-opacity="0.95" />
+  <circle cx="384" cy="166" r="12" fill="#10B981" />
+</svg>
