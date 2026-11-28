@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_title">Atlas</string>
+    <string name="widget_locked">已锁定</string>
+    <string name="widget_locked_hint">点击打开 Atlas 解锁</string>
+    <string name="widget_empty">暂无账号</string>
+    <string name="widget_count">%1$d 个账号</string>
+    <string name="widget_hint">验证后查看</string>
+    <string name="widget_small_label">Atlas 速览 2×2</string>
+    <string name="widget_wide_label">Atlas 速览 4×2</string>
+    <string name="widget_description">脱敏展示账号，点击需生物识别验证</string>
+</resources>

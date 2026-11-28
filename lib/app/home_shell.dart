@@ -4,12 +4,13 @@ import 'package:material_ui/material_ui.dart';
 import '../core/theme/atlas_palette.dart';
 import '../features/authenticator/presentation/tools_page.dart';
 import '../features/constellation/presentation/constellation_page.dart';
+import '../features/elevation/presentation/elevation_page.dart';
 import '../features/wallet/presentation/app_picker_sheet.dart';
 import '../features/wallet/presentation/edit_account_page.dart';
 import '../features/wallet/presentation/wallet_page.dart';
 import '../shared/glass/glass_island.dart';
 
-/// 已解锁后的主壳：卡包 / 星图 / 工具 三视图 + 底部玻璃岛。
+/// 已解锁后的主壳：卡包 / 星图 / 工具 / 晴雨表 + 底部玻璃岛。
 class HomeShell extends ConsumerStatefulWidget {
   const HomeShell({super.key});
 
@@ -45,6 +46,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
               WalletPage(),
               ConstellationPage(),
               ToolsPage(),
+              ElevationPage(),
             ],
           ),
           Positioned(
@@ -76,6 +78,14 @@ class _HomeShellState extends ConsumerState<HomeShell> {
                       label: '工具',
                       selected: _index == 2,
                       onTap: () => setState(() => _index = 2),
+                    ),
+                  ),
+                  Expanded(
+                    child: _NavItem(
+                      icon: Icons.wb_sunny_outlined,
+                      label: '晴雨表',
+                      selected: _index == 3,
+                      onTap: () => setState(() => _index = 3),
                     ),
                   ),
                   const SizedBox(width: 6),

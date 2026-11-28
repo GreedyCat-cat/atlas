@@ -1,6 +1,6 @@
 # Atlas 构建状态账本（BUILD_STATE）
 
-> 最后更新：2026-11-28 · Phase 1 完成
+> 最后更新：2026-11-29 · Phase 5 完成
 > 维护规则：每个 Phase 结束时更新本文件；新增/改名任何跨模块契约（表、类、Provider、通道）必须先在本文登记，再写代码。
 
 ---
@@ -14,7 +14,7 @@
 | 2 设计系统与着色器 | Shader & UI Craft | ✅ 完成 | 排版/动效/Ambient Tint、`liquid_glass.frag`、`LiquidGlassCard`、晨雾画布 |
 | 3 卡包与原生快捷呼出 | Core Feature + Android Native | ✅ 完成 | 三级 Logo、堆叠/聚焦、3D 翻转、多小号、编辑表单、Autofill、速查磁贴 |
 | 4 星图与安全工具 | Core Feature | ✅ 完成 | 双环星图、级联半径、核销清单、TOTP、密码生成器、三视图主壳 |
-| 5 容灾与小组件 | Architect + Android Native | ⬜ 未开始 | `.atlas` 备份、Air-Bridge、晴雨表、应急卡 PDF、桌面小组件 |
+| 5 容灾与小组件 | Architect + Android Native | ✅ 完成 | `.atlas` 备份/恢复、CSV 导入、滚动快照、Air-Bridge、晴雨表、应急卡 PDF、2×2/4×2 小组件、CDN 公告 |
 | 6 六维审计 | QA & Audit | ⬜ 未开始 | `AUDIT_REPORT.md`、APK 构建验收 |
 
 ---
@@ -188,8 +188,32 @@ SQLCipher 打开序列（必须保持顺序）：`PRAGMA key = "x'…'"` → `ci
 | `lib/core/security/totp.dart` | RFC 6238：`decodeBase32`、`generateTotp`、`formatOtpGroups`、`totpProgress`、`TotpConfig.parseUri` |
 | `lib/features/authenticator/presentation/authenticator_page.dart` | 3+3 动态码 + 环形倒计时（最后 5 秒琥珀）、Base32/otpauth 录入、移除密钥 |
 | `lib/features/authenticator/presentation/password_generator_page.dart` | 长度 8–32、四类字符集、排除易混淆、实时熵值条、复制/重生成 |
-| `lib/app/home_shell.dart` | IndexedStack 三视图（卡包/星图/工具）+ 底部玻璃岛导航 + 新建入口 |
+| `lib/app/home_shell.dart` | IndexedStack 四视图（卡包/星图/工具/晴雨表）+ 底部玻璃岛导航 + 新建入口 |
 | `lib/features/wallet/presentation/bank_card.dart` | 背面新增 `_TotpInline` 实时 2FA 行 |
+
+### 4.11 容灾、晴雨表与小组件（Phase 5）
+
+| 文件 | 契约 |
+| :--- | :--- |
+| `lib/core/backup/atlas_backup_service.dart` | `AtlasBackupService({KeyDerivation, KdfParams})`；`export({database, paths, passphrase})`（`VACUUM INTO` 临时库 → 装入 JSON → 加密）；`decrypt({container, passphrase}) → AtlasBackupPayload`；`restore({paths, payload})`；`headerLength=33`；`magic=[A,T,L,S]`、`formatVersion=1`、AAD=`magic‖version` |
+| `lib/core/backup/vault_snapshot_service.dart` | `VaultSnapshotService({paths})`；`rotateFromFiles({kind}) → List<File>`（锁定后复制已关闭库）；`list()`；`keep=5`；快照 = `atlas_<时间戳>.db` + `.db.key` |
+| `lib/core/backup/csv_import.dart` | `parsePasswordCsv(String)`（RFC 4180，含表头/无表头）；`CsvCredential`；`CsvImportService(db).import(credentials) → int`；`decodeCsvBytes` |
+| `lib/core/backup/emergency_card_pdf.dart` | `EmergencyCardPdf.build({vaultLabel, created, recoveryPayload, passportCount, accountCount}) → Uint8List`（A4、QR、手写提示栏） |
+| `lib/core/backup/air_bridge.dart` | `AirBridgeService.host({ipOverride, timeout}) → AirBridgeOffer(code, received, close)`；`send({code, payload})`；`parseCode`；协议：4B 大端长度前缀帧、X25519 公钥交换、`SHA-256(sharedSecret)` → AES-256-GCM |
+| `lib/core/sync/cdn_sync.dart` | `atlasCdnManifestUrl`（`--dart-define=ATLAS_CDN_MANIFEST`）；`CdnManifest.tryParse`；`CdnSyncService.fetch({manifestUri, etag}) → CdnFetchResult`；仅发 `User-Agent: Atlas/<version>` |
+| `lib/core/platform/files_bridge.dart` | `FilesBridge.openDocument({mimeType}) → PickedFile?`；`createDocument({fileName, mimeType, bytes}) → String?`；原生流式读取上限 64 MiB |
+| `lib/core/platform/app_bridge.dart` | `AppBridge.restart()` → 原生 `atlas/app` 重启进程（恢复备份后释放旧句柄与密钥） |
+| `lib/features/elevation/domain/security_audit.dart` | `SecurityIssueType`（复用/弱/超期/单点/孤岛）；`SecurityIssue`；`SecurityReport(score, issues, totalAccounts, grade)`；`SecurityAuditor.analyze(graph, {now})`；扣分 10/6/4/12/3 |
+| `lib/features/elevation/application/elevation_providers.dart` | `securityReportProvider`、`atlasBackupServiceProvider`、`vaultPathsProvider`、`vaultSnapshotsProvider`、`cdnManifestProvider` |
+| `lib/features/elevation/application/restore_flow.dart` | `runWithBusy`（OverlayEntry 遮罩）、`askAtlasPassphrase`、`restoreAtlasContainer`（解密 → 替换文件 → `atlas/app.restart`，失败回退锁定提示） |
+| `lib/features/elevation/presentation/elevation_page.dart` | 评分天气卡、四格统计、问题列表、整改清单、安全中心入口、公告卡 |
+| `lib/features/elevation/presentation/security_center_page.dart` | 导出/恢复、CSV、应急卡、Air-Bridge、快照（立即快照 + 计数） |
+| `lib/features/elevation/presentation/air_bridge_page.dart` | 接收方一次性配对码（可选中复制）、发送方粘贴码 + SAF 选文件 |
+| `lib/app/vault_gate.dart` | 锁定/恢复时 `popUntil(isFirst)`，防止子页面盖在解锁页之上 |
+| `android/.../files/FilesBridge.kt` | SAF 打开/保存；64 MiB 上限；`onActivityResult` 转发 |
+| `android/.../widget/AtlasWidgetProvider.kt` | `AtlasWidgetProvider`（2×2）/`AtlasWideWidgetProvider`（4×2）/`AtlasWidgetRefresher`；只读 `AutofillCache`、脱敏、点击行 → `QuickOverlayActivity` |
+| `android/.../res/layout/widget_atlas_small.xml`、`widget_atlas_wide.xml`、`widget_atlas_row.xml` | RemoteViews 布局 |
+| `android/.../res/xml/atlas_widget_small.xml`、`atlas_widget_wide.xml` | AppWidget 元数据（2×2 / 4×2） |
 
 ---
 
@@ -211,6 +235,11 @@ SQLCipher 打开序列（必须保持顺序）：`PRAGMA key = "x'…'"` → `ci
 | `totpTickProvider` | `StreamProvider<int>`（1s） | `lib/features/authenticator/application/authenticator_providers.dart` | ✅ |
 | `allAccountsProvider` / `totpAccountsProvider` | `Provider<List<AccountWithGroup>>` | 同上 | ✅ |
 | `totpStateProvider(accountId)` | `Provider.family<TotpState?, String>` | 同上 | ✅ |
+| `securityReportProvider` | `Provider<AsyncValue<SecurityReport>>` | `lib/features/elevation/application/elevation_providers.dart` | ✅ |
+| `atlasBackupServiceProvider` | `Provider<AtlasBackupService>` | 同上 | ✅ |
+| `vaultPathsProvider` | `FutureProvider<VaultPaths>` | 同上 | ✅ |
+| `vaultSnapshotsProvider` | `FutureProvider<List<File>>` | 同上 | ✅ |
+| `cdnManifestProvider` | `FutureProvider<CdnManifest?>` | 同上 | ✅ |
 
 > 决策：会话控制器使用手写 `NotifierProvider`（ADR-013），不使用 `riverpod_generator`；`riverpod_annotation/generator` 因此尚未加入依赖。
 
@@ -235,8 +264,10 @@ SQLCipher 打开序列（必须保持顺序）：`PRAGMA key = "x'…'"` → `ci
 | `uuid` | 4.6.0 | 主键 |
 | `build_runner` | 2.17.1 | 生成器宿主 |
 | `flutter_lints` | 6.0.0 | Lint |
+| `pdf` | 3.13.1 | 应急恢复卡（纯 Dart，无原生依赖） |
 
-Phase 2–5 待加入：`sensors_plus`、`pdf`、`printing`、`mobile_scanner`、`file_picker`、`share_plus`、`qr_flutter`、`shelf`、`web_socket_channel`、`network_info_plus`。
+Phase 2–5 待加入：`printing`、`mobile_scanner`、`file_picker`、`share_plus`、`qr_flutter`、`shelf`、`web_socket_channel`、`network_info_plus`。
+Phase 5 实际裁决：SAF 用原生 `atlas/files`（不引入 `file_picker`）；Air-Bridge 用 `dart:io` Socket + `cryptography` X25519（不引入 `shelf`/`web_socket_channel`/`network_info_plus`）；PDF 只用 `pdf`（不引入 `printing`/`qr_flutter`）。
 
 ---
 
@@ -327,6 +358,26 @@ adb -s 192.168.10.10:34057 install -r build/app/outputs/flutter-apk/app-debug.ap
 
 ---
 
+### 9.4 Phase 5 验收证据（真机 SM G9900 / Android 15）
+
+| 项目 | 结果 |
+| :--- | :--- |
+| `flutter analyze --fatal-infos` | **0 issue** |
+| `flutter test` | **63/63 通过**（新增备份往返、Air-Bridge 回环、CSV、审计评分） |
+| 晴雨表 | 2 账号 / 2 待整改：87 分「多云」，列出复用密码×2、三无孤岛×2；截图 `wiki/assets/phase5-elevation.png` |
+| 安全中心 | 备份/恢复、CSV、闪传、应急卡、快照 5/5；截图 `wiki/assets/phase5-security-center.png` |
+| 导出 `.atlas` | SAF 保存成功，109,772 B，头 5 字节 `41 54 4C 53 01`（`ATLS` + v1） |
+| 错误口令 | 提示「备份口令不正确」，不锁定、不改库 |
+| 恢复备份 | 确认 → 口令 → 文件替换 → 进程 PID 28452→28713 重启 → 解锁页；解锁后恢复前新增的临时卡片消失，仅剩备份内 2 张 |
+| 自动快照 | 每次锁定生成 `vault/snapshots/atlas_<ts>.db(.key)`，第 6 份落盘时裁剪最旧，始终 ≤5 份 |
+| 自动锁定 | 退到后台 65s 回来：解锁页显示「已因超时自动锁定」，且 Air-Bridge 子页面被弹回根路由 |
+| Air-Bridge | 接收方展示 Base64Url 配对码（IP/端口/X25519 公钥）；回环单测加密传输通过；截图 `wiki/assets/phase5-airbridge.png` |
+| 应急卡 PDF | SAF 生成成功（取消保存，PDF 构建单测级验证） |
+| 小组件 | `dumpsys package` 确认 `AtlasWidgetProvider` / `AtlasWideWidgetProvider` 与 2×2/4×2 元数据已注册；未在启动器内完成拖放验收 |
+| APK | `flutter build apk --debug` 成功 |
+
+---
+
 ## 10. 风险与待决事项
 
 | # | 风险 | 状态 | 应对 |
@@ -348,6 +399,12 @@ adb -s 192.168.10.10:34057 install -r build/app/outputs/flutter-apk/app-debug.ap
 | R15 | 模拟器可枚举应用很少 | ℹ️ 环境限制 | 手动输入路径已覆盖；真机图标提取由 PackageManager 桥保证 |
 | R16 | 2FA 暂不支持摄像头扫码 | ⚠️ 待补 | 已支持 Base32 手动录入与 `otpauth://` 链接解析；扫码需引入相机依赖，Phase 5 评估 |
 | R17 | 星图长按脉冲仅一轮验证 | ⚠️ 部分 | 逻辑与抽屉已验证；3 圈脉冲视觉需真机慢动作确认 |
+| R18 | Drift 在查询流活跃时 `close()` 偶发长时间不返回 | ⚠️ 已降级 | 锁定用 3s 超时兜底；恢复备份改为替换文件后 `atlas/app.restart` 重启进程（ADR-019） |
+| R19 | 桌面小组件未在启动器内拖放验收 | ⚠️ 未端到端 | 已确认 Provider/元数据注册与 RemoteViews 编译；需真机启动器手动添加复测 |
+| R20 | Air-Bridge 用手动配对码而非扫码 | ℹ️ 设计裁决 | 不引入相机权限（ADR-020）；协议已具备，扫码仅作为输入方式待补 |
+| R21 | 应急恢复卡字段为英文 | ℹ️ 设计裁决 | `pdf` 内置 Helvetica，无中文字形；二维码不含主密码（ADR-022） |
+| R22 | CDN 公告默认关闭，图标包同步未实现 | ℹ️ 设计裁决 | `ATLAS_CDN_MANIFEST` 未注入即完全离线；图标仍走本机 PackageManager（ADR-023） |
+| R23 | 快照只在锁定后生成 | ℹ️ 已裁决 | 进程被杀会丢失上次锁定后的改动；跨设备真源仍是 `.atlas` 备份（ADR-019） |
 
 ---
 
@@ -358,5 +415,8 @@ adb -s 192.168.10.10:34057 install -r build/app/outputs/flutter-apk/app-debug.ap
 | 2026-11-28 | 0 | 建立账本；登记工具链、命名裁决、依赖目标版本、风险 R1–R5 |
 | 2026-11-28 | 1 | 落地 SQLCipher 加密库与双金库密钥体系、SecureBuffer、剪贴板守卫、FLAG_SECURE、初始化/解锁/卡包骨架；真机验收通过；补充 R6–R8 |
 | 2026-11-28 | 2 | 建立排版/动效/Ambient Tint 令牌；`liquid_glass.frag`（水波 + 陀螺仪扫光）落地并在真机加载；`LiquidGlassCard` 双层玻璃；晨雾画布；修复截图开关持久化缺陷；补充 R9–R11 |
+| 2026-11-29 | 3 | 卡包堆叠/聚焦、3D 翻转、多小号、应用选择器、自动填充缓存、速查磁贴 |
+| 2026-11-29 | 4 | 星图双环/二跳爆炸半径/核销、TOTP、密码生成器、工具页；补充 R12–R17 |
+| 2026-11-29 | 5 | `.atlas` 加密备份/恢复、CSV 导入、应急卡 PDF、Air-Bridge、晴雨表、5 份滚动快照、2×2/4×2 小组件、CDN 公告；修复锁定时 Drift 关闭卡死与恢复后页面残留；补充 R18–R23 |
 | 2026-11-29 | 3 | 卡包数据层与仓储、堆叠/聚焦/翻转、多小号胶囊、编辑表单、三级 Logo；PackageManager 桥、AutofillService、速查磁贴与透明浮窗；真机建卡与复制倒计时验收；补充 R12–R15 |
 | 2026-11-29 | 4 | 双环星图与冲击波半径、换号核销清单、通行证 CRUD 与绑定；RFC 6238 TOTP、密码生成器、三视图主壳；真机验证连线与核销变色；补充 R16–R17 |

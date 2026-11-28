@@ -1,6 +1,7 @@
 package com.atlas.vault.autofill
 
 import android.app.Activity
+import com.atlas.vault.widget.AtlasWidgetRefresher
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
@@ -39,11 +40,13 @@ class AutofillBridge(
                         }
                     },
                 )
+                AtlasWidgetRefresher.refresh(activity)
                 result.success(true)
             }
 
             "clearCache" -> {
                 AutofillCache.clear()
+                AtlasWidgetRefresher.refresh(activity)
                 result.success(true)
             }
 
@@ -54,5 +57,6 @@ class AutofillBridge(
     fun dispose() {
         channel.setMethodCallHandler(null)
         AutofillCache.clear()
+        AtlasWidgetRefresher.refresh(activity)
     }
 }

@@ -44,6 +44,9 @@ dependencies:
   uuid: ^4.6.0
   sensors_plus: ^7.1.1
 
+  # 应急恢复卡 PDF（纯 Dart，无原生依赖）
+  pdf: ^3.13.1
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

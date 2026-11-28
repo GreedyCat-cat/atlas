@@ -5,6 +5,7 @@ import '../features/unlock/setup_page.dart';
 import '../features/unlock/unlock_page.dart';
 import '../shared/brand/atlas_logo.dart';
 import '../shared/glass/privacy_curtain.dart';
+import 'atlas_navigator.dart';
 import 'home_shell.dart';
 import 'vault_controller.dart';
 
@@ -44,6 +45,18 @@ class _VaultGateState extends ConsumerState<VaultGate>
 
   @override
   Widget build(BuildContext context) {
+    // 锁定（含自动锁、恢复备份前的主动锁）时把压在上层的子页面全部弹回根路由，
+    // 否则卡包详情、安全中心等页面会继续盖在解锁页之上。
+    ref.listen<VaultUiState>(vaultControllerProvider, (
+      VaultUiState? previous,
+      VaultUiState next,
+    ) {
+      if (next.phase == VaultPhase.unlocked) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        popToRootRoute();
+      });
+    });
+
     final VaultUiState state = ref.watch(vaultControllerProvider);
     return Stack(
       children: <Widget>[

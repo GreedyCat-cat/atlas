@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/backup/vault_snapshot_service.dart';
 import '../core/database/vault_database.dart';
 import '../core/platform/autofill_bridge.dart';
 import '../core/platform/lifecycle_bridge.dart';
@@ -282,7 +283,7 @@ final class VaultController extends Notifier<VaultUiState> {
     }
   }
 
-  Future<void> lock({bool userInitiated = true}) async {
+  Future<void> lock({bool userInitiated = true, String? notice}) async {
     if (_disposed) return;
     _lockTimer?.cancel();
     _lockTimer = null;
@@ -293,7 +294,7 @@ final class VaultController extends Notifier<VaultUiState> {
         phase: VaultPhase.locked,
         biometricAvailable: state.biometricAvailable,
         biometricBound: state.biometricBound,
-        error: userInitiated ? null : '已因超时自动锁定',
+        error: notice ?? (userInitiated ? null : '已因超时自动锁定'),
       ),
     );
   }
@@ -328,6 +329,8 @@ final class VaultController extends Notifier<VaultUiState> {
     );
   }
 
+  /// 解锁边界不再对活动库执行 `VACUUM`：快照统一放到锁定后复制文件，
+  /// 避免长语句与 Drift 后台 isolate 关闭互相等待。
   void _listenLifecycle() {
     _lifecycleSubscription?.cancel();
     _lifecycleSubscription = LifecycleBridge().signals.listen((signal) {
@@ -354,7 +357,16 @@ final class VaultController extends Notifier<VaultUiState> {
     });
   }
 
-  Future<void> _releaseAll() async {
+  Future<void>? _releasing;
+
+  /// 幂等释放：自动锁、手动锁与恢复备份可能并发触发，只允许一套释放流程。
+  Future<void> _releaseAll() {
+    return _releasing ??= _doReleaseAll().whenComplete(() {
+      _releasing = null;
+    });
+  }
+
+  Future<void> _doReleaseAll() async {
     _lockTimer?.cancel();
     _lockTimer = null;
     await _clipboard?.purgeIfOwned();
@@ -363,11 +375,31 @@ final class VaultController extends Notifier<VaultUiState> {
     await AutofillBridge().clearCache();
     final database = _database;
     _database = null;
-    if (database != null) {
-      await database.close();
-    }
-    _session?.close();
+    final session = _session;
     _session = null;
+    var closed = false;
+    if (database != null) {
+      try {
+        await database.close().timeout(const Duration(seconds: 3));
+        closed = true;
+      } catch (_) {
+        // Drift 后台 isolate 偶尔会在流订阅未取消时卡住关闭；
+        // 超时后照常释放 DEK，避免整个锁定流程被拖死。
+      }
+    }
+    session?.close();
+    // 关闭后再复制主库文件，避免 VACUUM 与 close 在 Drift 后台 isolate 中相互等待。
+    if (session != null && closed) {
+      final VaultManager? manager = _manager;
+      if (manager != null) {
+        try {
+          await VaultSnapshotService(paths: manager.paths)
+              .rotateFromFiles(kind: session.kind);
+        } catch (_) {
+          // 快照失败不影响锁定。
+        }
+      }
+    }
   }
 
   /// 解锁后把「包名 → 账号/密码」的内存副本推给原生自动填充与速查浮窗。

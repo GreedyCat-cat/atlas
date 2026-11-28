@@ -9,8 +9,11 @@
 | `atlas/security` | MethodChannel | `setFlagSecure`、`isFlagSecureEnabled`、`copySensitive`、`clearClipboardIfMatches`、`clearClipboard`、`isBiometricAvailable`、`authenticate`、`wrapDekForBiometric`、`unwrapDekWithBiometric`、`hasBiometricDek`、`forgetBiometricDek`、`moveToBackground` | `SecurityBridge` |
 | `atlas/packages` | MethodChannel | `listInstalledApps(includeSystem)`、`loadIcon(packageName, sizePx)`、`currentForegroundPackage` | `InstalledAppsBridge`（Phase 3） |
 | `atlas/lifecycle` | EventChannel | `onAppBackgrounded`、`onAppForegrounded`（原生 `onStop` / `onStart` 触发） | `LifecycleBridge` |
-| `atlas/quick_tile` | MethodChannel（原生 → Dart） | `onTileClicked`、`showOverlayFor(packageName)` | `QuickTileBridge` |
-| `atlas/home_widget` | MethodChannel | `refreshWidgets`、`setWidgetPayload(json)`、`onWidgetAction(id, action)` | `HomeWidgetBridge` |
+| `atlas/autofill` | MethodChannel | `updateCache(entries)`、`clearCache` | `AutofillBridge`（Phase 3） |
+| `atlas/files` | MethodChannel | `openDocument(mimeType)`、`createDocument(fileName, mimeType, bytes)`（SAF，无存储权限） | `FilesBridge`（Phase 5） |
+| `atlas/app` | MethodChannel | `restart`（恢复备份后重启进程，释放旧库句柄与内存密钥） | `AppBridge`（Phase 5） |
+
+> 计划中的 `atlas/quick_tile` 与 `atlas/home_widget` 通道未落地：速查浮窗与桌面小组件直接读取进程内 `AutofillCache`，不经过 Dart 往返，也不落盘任何载荷。
 
 约定：
 * 所有方法返回 `Future<Map<String, Object?>>`，统一 `{ok: bool, data: ..., error: {code, message}}`。
@@ -26,11 +29,12 @@
 | `security/BiometricKeyStore.kt` | Keystore AES-256-GCM（`atlas_dek_wrap_v1`，`AUTH_BIOMETRIC_STRONG`，新增指纹即失效）；落盘 `[1B 版本][12B IV][CT‖Tag]` |
 | `packages/InstalledAppsBridge.kt` | `PackageManager` 列表 + 图标 PNG 缓存 |
 | `autofill/AtlasAutofillService.kt` | 系统自动填充 |
+| `autofill/AutofillCache.kt` | 进程内账号缓存（解锁推送、锁定清空） |
 | `tile/AtlasQuickTileService.kt` | 通知栏磁贴 |
 | `tile/QuickOverlayActivity.kt` | 透明 Activity + 鉴权 + 迷你卡 |
-| `widget/AtlasWidgetProvider.kt` | 2×2 / 4×2 桌面小组件 |
-| `widget/WidgetAuthActivity.kt` | 小组件复制前的生物识别闸门 |
-| `widget/WidgetPayloadStore.kt` | 脱敏载荷落盘（无明文凭据） |
+| `files/FilesBridge.kt` | SAF `ACTION_OPEN_DOCUMENT` / `ACTION_CREATE_DOCUMENT`，读写均流式限制大小 |
+| `platform/AppBridge.kt` | `atlas/app.restart`：重启 Activity 并退出旧进程 |
+| `widget/AtlasWidgetProvider.kt` | 2×2 / 4×2 小组件，读取 `AutofillCache`，脱敏渲染，点击行打开速查浮窗 |
 
 ## 3. 权限与清单
 
@@ -56,15 +60,15 @@
 ## 5. Quick Tile / Overlay
 
 * `TileService.onClick()` → `startActivityAndCollapse(QuickOverlayActivity)`。
-* Overlay：透明主题、`FLAG_SECURE`、先 `BiometricPrompt`，成功后经通道向 Dart 请求当前前台包名的卡片摘要。
-* 复制动作由 Dart 完成（解密 + 写剪贴板 + 30s 计时），原生再安排一次兜底清空。
+* Overlay：透明主题、`FLAG_SECURE`、先 `BiometricPrompt`；通过后读取进程内 `AutofillCache` 前 6 条，点击复制。
+* 复制在原生完成（仅从内存取值），并安排 30 秒后按内容比对清空剪贴板。
 
 ## 6. 桌面小组件
 
-* `2×2`：单卡（图标 + 脱敏账号 + 复制按钮）。
-* `4×2`：双列（高频账号 + 2FA 倒计时环）。
-* 刷新：Dart 在数据变更后调用 `setWidgetPayload`（脱敏 JSON）→ `AppWidgetManager.updateAppWidget`。
-* 复制：`PendingIntent` → `WidgetAuthActivity`（透明 + 生物识别）→ 通过通道回调 Dart 解密并写剪贴板。
+* `2×2`：标题 + 账号数 + 最多 2 条脱敏账号；`4×2`：左侧标题/提示 + 右侧最多 3 条。
+* 数据源：进程内 `AutofillCache`（与自动填充共用）。进程被杀或金库锁定时小组件显示「已锁定」，不残留任何可读凭据。
+* 刷新：`AutofillBridge` 的 `updateCache` / `clearCache` 调用 `AtlasWidgetRefresher.refresh`，向两个 Provider 广播 `APPWIDGET_UPDATE`。
+* 点击：任意行 → `QuickOverlayActivity`（透明 + `FLAG_SECURE` + `BIOMETRIC_STRONG`）；点击标题/提示 → 主 App。
 
 ## 7. 通道版本演进
 

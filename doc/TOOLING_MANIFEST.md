@@ -100,6 +100,7 @@ atlas/
 3. **Riverpod 3.5.0**：使用 `@riverpod` 代码生成；`Notifier` / `AsyncNotifier` 语义与 2.x 有差异，实现时以安装版本源码为准。
 4. **build_runner 2.17.1 要求 SDK `^3.11.0`**：本机 3.14.0 满足；`drift_dev 2.35.3` 要求 analyzer `<15.0.0`，与 build_runner 的 `>=14.3.0` 交集安全。
 5. **设备可用性**：真机 API 35 可做 `--profile` 帧耗时采集；Phase 6 的 120fps 验收必须用 profile 模式。
+6. **Phase 5 实际新增依赖只有 `pdf 3.13.1`**；其余能力由原生桥与标准库覆盖，见 6.1。
 
 ### 已核实的依赖候选版本（pub.dev API 实测）
 
@@ -122,6 +123,17 @@ atlas/
 | `flutter_svg` / `qr_flutter` | 2.5.1 / 4.1.0 | 品牌 SVG / 星图与恢复二维码 |
 | `file_picker` / `share_plus` | 13.4.1 / 13.3.1 | 备份导入导出 |
 | `shelf` / `web_socket_channel` / `network_info_plus` | 1.4.3 / 3.0.3 / 8.2.2 | Air-Bridge 局域网闪传 |
+
+### 6.1 实际采用与替代裁决（Phase 5 收口）
+
+| 需求 | 采用 | 替代/放弃 |
+| :--- | :--- | :--- |
+| 应急恢复卡 | `pdf 3.13.1`（含 `barcode` 二维码） | 不引入 `printing`（保存走原生 SAF）与 `qr_flutter` |
+| 备份导入导出 | 原生 `atlas/files`（SAF） | 不引入 `file_picker` / `share_plus` |
+| Air-Bridge | `dart:io` Socket + `cryptography` X25519 | 不引入 `shelf` / `web_socket_channel` / `network_info_plus`；手动配对码替代扫码 |
+| 2FA 扫码 | 未实现（Base32 / `otpauth://` 手动录入） | 不引入 `mobile_scanner`，避免相机权限 |
+| 桌面小组件 | 原生 `AppWidgetProvider` + `RemoteViews` | 不引入 `home_widget`（小组件直接读进程内 `AutofillCache`） |
+| CDN 公告 | `dart:io HttpClient` | 无默认域名；`ATLAS_CDN_MANIFEST` 未注入即完全离线 |
 
 ---
 
