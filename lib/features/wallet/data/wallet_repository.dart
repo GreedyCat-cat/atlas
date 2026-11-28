@@ -78,6 +78,7 @@ final class WalletRepository {
     String? username,
     String? password,
     String? notes,
+    String? totpSecret,
     bool isPinned = false,
   }) async {
     final int now = DateTime.now().millisecondsSinceEpoch;
@@ -114,6 +115,7 @@ final class WalletRepository {
               passwordStrengthScore: Value<int?>(
                 password == null ? 0 : estimatePasswordStrength(password),
               ),
+              totpSecret: Value<String?>(totpSecret),
               notes: Value<String?>(notes),
               passwordUpdatedAt: now,
               createdAt: now,
@@ -132,6 +134,7 @@ final class WalletRepository {
     String? username,
     String? password,
     String? notes,
+    String? totpSecret,
   }) async {
     final int now = DateTime.now().millisecondsSinceEpoch;
     await _db.transaction(() async {
@@ -148,6 +151,7 @@ final class WalletRepository {
               passwordStrengthScore: Value<int?>(
                 password == null ? 0 : estimatePasswordStrength(password),
               ),
+              totpSecret: Value<String?>(totpSecret),
               notes: Value<String?>(notes),
               passwordUpdatedAt: now,
               createdAt: now,
@@ -166,6 +170,7 @@ final class WalletRepository {
     String? username,
     String? password,
     String? notes,
+    String? totpSecret,
   }) async {
     final int now = DateTime.now().millisecondsSinceEpoch;
     await _db.transaction(() async {
@@ -180,6 +185,7 @@ final class WalletRepository {
           passwordStrengthScore: Value<int?>(
             password == null ? 0 : estimatePasswordStrength(password),
           ),
+          totpSecret: Value<String?>(totpSecret),
           notes: Value<String?>(notes),
           passwordUpdatedAt: Value<int>(now),
           updatedAt: Value<int>(now),
@@ -187,6 +193,21 @@ final class WalletRepository {
       );
       await _touchGroup(groupId, now);
     });
+  }
+
+  Future<void> updateTotpSecret({
+    required String accountId,
+    required String? secret,
+  }) async {
+    final int now = DateTime.now().millisecondsSinceEpoch;
+    await (_db.update(
+      _db.accountEntries,
+    )..where((AccountEntries table) => table.id.equals(accountId))).write(
+      AccountEntriesCompanion(
+        totpSecret: Value<String?>(secret),
+        updatedAt: Value<int>(now),
+      ),
+    );
   }
 
   Future<void> deleteAccount(String accountId) async {

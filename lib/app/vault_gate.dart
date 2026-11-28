@@ -3,9 +3,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../features/unlock/setup_page.dart';
 import '../features/unlock/unlock_page.dart';
-import '../features/wallet/presentation/wallet_page.dart';
 import '../shared/brand/atlas_logo.dart';
 import '../shared/glass/privacy_curtain.dart';
+import 'home_shell.dart';
 import 'vault_controller.dart';
 
 /// 根路由：按金库状态在「初始化 / 解锁 / 卡包」之间切换，并在切后台时覆盖隐私遮罩。
@@ -58,7 +58,7 @@ class _VaultGateState extends ConsumerState<VaultGate>
       VaultPhase.booting => const _BootSplash(),
       VaultPhase.needsSetup => const SetupPage(),
       VaultPhase.locked => const UnlockPage(),
-      VaultPhase.unlocked => const WalletPage(),
+      VaultPhase.unlocked => const HomeShell(),
     };
   }
 }

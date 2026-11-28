@@ -13,7 +13,7 @@
 | 1 脚手架与安全存储 | Architect + Android Native | ✅ 完成 | SQLCipher 加密库、双金库密钥体系、SecureBuffer、FLAG_SECURE、初始化/解锁页 |
 | 2 设计系统与着色器 | Shader & UI Craft | ✅ 完成 | 排版/动效/Ambient Tint、`liquid_glass.frag`、`LiquidGlassCard`、晨雾画布 |
 | 3 卡包与原生快捷呼出 | Core Feature + Android Native | ✅ 完成 | 三级 Logo、堆叠/聚焦、3D 翻转、多小号、编辑表单、Autofill、速查磁贴 |
-| 4 星图与安全工具 | Core Feature | ⬜ 未开始 | 双环星图、Blast Radius、核销清单、TOTP、密码生成器 |
+| 4 星图与安全工具 | Core Feature | ✅ 完成 | 双环星图、级联半径、核销清单、TOTP、密码生成器、三视图主壳 |
 | 5 容灾与小组件 | Architect + Android Native | ⬜ 未开始 | `.atlas` 备份、Air-Bridge、晴雨表、应急卡 PDF、桌面小组件 |
 | 6 六维审计 | QA & Audit | ⬜ 未开始 | `AUDIT_REPORT.md`、APK 构建验收 |
 
@@ -177,6 +177,20 @@ SQLCipher 打开序列（必须保持顺序）：`PRAGMA key = "x'…'"` → `ci
 
 无新增依赖（`uuid`、`sensors_plus` 已在 Phase 1/2 引入）。
 
+### 4.10 星图、TOTP 与主壳（Phase 4）
+
+| 文件 | 契约 |
+| :--- | :--- |
+| `lib/features/constellation/domain/constellation_models.dart` | `PassportType` / `MigrationStatus` / `RelationType` 枚举；`ConstellationGraph`（直连计数、孤岛、`blastRadius` 二跳 BFS、单点故障）；`ConstellationLayout`（内圈/外圈布局 + 命中测试） |
+| `lib/features/constellation/data/constellation_repository.dart` | `watchGraph()`（三流合并）、`createPassport`、`updatePassport`、`setMigrationStatus`、`deletePassport`、`setLinkUnlinked`、`linkAccount`、`deleteLink` |
+| `lib/features/constellation/presentation/constellation_painter.dart` | 双环 + 星尘 + 贝塞尔边（主登录实线/密保虚线/授权紫线，已核销薄荷）+ 焦点退隐 + 冲击波脉冲 |
+| `lib/features/constellation/presentation/constellation_page.dart` | 点选高亮、长按级联半径抽屉、换号核销清单（勾选变色、全部核销后可归档）、绑定小号、新建/编辑/删除通行证 |
+| `lib/core/security/totp.dart` | RFC 6238：`decodeBase32`、`generateTotp`、`formatOtpGroups`、`totpProgress`、`TotpConfig.parseUri` |
+| `lib/features/authenticator/presentation/authenticator_page.dart` | 3+3 动态码 + 环形倒计时（最后 5 秒琥珀）、Base32/otpauth 录入、移除密钥 |
+| `lib/features/authenticator/presentation/password_generator_page.dart` | 长度 8–32、四类字符集、排除易混淆、实时熵值条、复制/重生成 |
+| `lib/app/home_shell.dart` | IndexedStack 三视图（卡包/星图/工具）+ 底部玻璃岛导航 + 新建入口 |
+| `lib/features/wallet/presentation/bank_card.dart` | 背面新增 `_TotpInline` 实时 2FA 行 |
+
 ---
 
 ## 5. Riverpod Provider 注册表
@@ -192,6 +206,11 @@ SQLCipher 打开序列（必须保持顺序）：`PRAGMA key = "x'…'"` → `ci
 | `clipboardGuardProvider` | `Provider<ClipboardGuard?>` | 同上 | ✅ |
 | `installedAppsProvider` | `FutureProvider<List<InstalledAppInfo>>` | 同上 | ✅ |
 | `appIconProvider` | `FutureProvider.family<Uint8List?, String>` | 同上 | ✅ |
+| `constellationRepositoryProvider` | `Provider<ConstellationRepository?>` | `lib/features/constellation/application/constellation_providers.dart` | ✅ |
+| `constellationGraphProvider` | `StreamProvider<ConstellationGraph>` | 同上 | ✅ |
+| `totpTickProvider` | `StreamProvider<int>`（1s） | `lib/features/authenticator/application/authenticator_providers.dart` | ✅ |
+| `allAccountsProvider` / `totpAccountsProvider` | `Provider<List<AccountWithGroup>>` | 同上 | ✅ |
+| `totpStateProvider(accountId)` | `Provider.family<TotpState?, String>` | 同上 | ✅ |
 
 > 决策：会话控制器使用手写 `NotifierProvider`（ADR-013），不使用 `riverpod_generator`；`riverpod_annotation/generator` 因此尚未加入依赖。
 
@@ -295,6 +314,17 @@ adb -s 192.168.10.10:34057 install -r build/app/outputs/flutter-apk/app-debug.ap
 | 自动填充/磁贴 | `AtlasAutofillService`（BIND_AUTOFILL_SERVICE）与 `AtlasQuickTileService`（BIND_QUICK_SETTINGS_TILE）均已注册 |
 | 防截屏 | 普通构建 `screencap` 全黑（9087 B），QA 构建可截图 |
 
+### 9.3 Phase 4 验收证据
+
+| 项目 | 结果 |
+| :--- | :--- |
+| `flutter analyze --fatal-infos` | **0 issue** |
+| `flutter test` | **52/52 通过**（新增 RFC 6238 向量、密码生成器、星图二跳/孤岛/布局/命中） |
+| 星图渲染 | 真机出现双环、星尘、通行证恒星与应用行星 |
+| 绑定与核销 | 绑定 GitHub 小号后出现发光贝塞尔边；勾选核销后连线由琥珀金变薄荷青，状态转「待迁移」 |
+| 三视图壳 | 底部玻璃岛可在卡包 / 星图 / 工具之间切换 |
+| 工具页 | 密码生成器 20 位、熵 131 bit「极高」；2FA 标签页可用（RFC 向量单测覆盖） |
+
 ---
 
 ## 10. 风险与待决事项
@@ -316,6 +346,8 @@ adb -s 192.168.10.10:34057 install -r build/app/outputs/flutter-apk/app-debug.ap
 | R13 | Autofill 与速查磁贴仅完成注册验证 | ⚠️ 未端到端 | 需用户在系统设置中启用 Atlas 自动填充/添加磁贴后复测 |
 | R14 | 多小号扇形展开仅代码路径验证 | ⚠️ 未真机 | 模拟器仅建 1 个账号；Phase 6 补第二小号验收 |
 | R15 | 模拟器可枚举应用很少 | ℹ️ 环境限制 | 手动输入路径已覆盖；真机图标提取由 PackageManager 桥保证 |
+| R16 | 2FA 暂不支持摄像头扫码 | ⚠️ 待补 | 已支持 Base32 手动录入与 `otpauth://` 链接解析；扫码需引入相机依赖，Phase 5 评估 |
+| R17 | 星图长按脉冲仅一轮验证 | ⚠️ 部分 | 逻辑与抽屉已验证；3 圈脉冲视觉需真机慢动作确认 |
 
 ---
 
@@ -327,3 +359,4 @@ adb -s 192.168.10.10:34057 install -r build/app/outputs/flutter-apk/app-debug.ap
 | 2026-11-28 | 1 | 落地 SQLCipher 加密库与双金库密钥体系、SecureBuffer、剪贴板守卫、FLAG_SECURE、初始化/解锁/卡包骨架；真机验收通过；补充 R6–R8 |
 | 2026-11-28 | 2 | 建立排版/动效/Ambient Tint 令牌；`liquid_glass.frag`（水波 + 陀螺仪扫光）落地并在真机加载；`LiquidGlassCard` 双层玻璃；晨雾画布；修复截图开关持久化缺陷；补充 R9–R11 |
 | 2026-11-29 | 3 | 卡包数据层与仓储、堆叠/聚焦/翻转、多小号胶囊、编辑表单、三级 Logo；PackageManager 桥、AutofillService、速查磁贴与透明浮窗；真机建卡与复制倒计时验收；补充 R12–R15 |
+| 2026-11-29 | 4 | 双环星图与冲击波半径、换号核销清单、通行证 CRUD 与绑定；RFC 6238 TOTP、密码生成器、三视图主壳；真机验证连线与核销变色；补充 R16–R17 |

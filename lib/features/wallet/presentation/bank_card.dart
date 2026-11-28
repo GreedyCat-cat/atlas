@@ -7,10 +7,12 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/vault_controller.dart';
 import '../../../core/database/vault_database.dart';
 import '../../../core/security/account_mask.dart';
+import '../../../core/security/totp.dart';
 import '../../../core/theme/atlas_palette.dart';
 import '../../../core/theme/atlas_typography.dart';
 import '../../../shared/brand/app_logo.dart';
 import '../../../shared/glass/liquid_glass_card.dart';
+import '../../authenticator/application/authenticator_providers.dart';
 import '../application/wallet_providers.dart';
 import '../domain/wallet_models.dart';
 
@@ -209,6 +211,10 @@ class _BankCardBack extends StatelessWidget {
             value: account.encryptedPassword,
             enabled: method.supportsPassword,
           ),
+          if ((account.totpSecret ?? '').isNotEmpty) ...<Widget>[
+            const SizedBox(height: 6),
+            _TotpInline(accountId: account.id),
+          ],
           if ((account.notes ?? '').isNotEmpty) ...<Widget>[
             const SizedBox(height: 8),
             _FieldRow(label: '备注', value: account.notes!),
@@ -464,4 +470,70 @@ String _formatDate(int millis) {
   final DateTime date = DateTime.fromMillisecondsSinceEpoch(millis);
   String two(int value) => value.toString().padLeft(2, '0');
   return '${date.year}-${two(date.month)}-${two(date.day)}';
+}
+
+/// 卡片背面的实时 2FA 动态码（3+3 分组 + 环形倒计时）。
+class _TotpInline extends ConsumerWidget {
+  const _TotpInline({required this.accountId});
+
+  final String accountId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final TotpState? state = ref.watch(totpStateProvider(accountId));
+    if (state == null) return const SizedBox.shrink();
+    final bool urgent = state.isExpiringSoon;
+
+    return Row(
+      children: <Widget>[
+        const SizedBox(
+          width: 44,
+          child: Text(
+            '2FA',
+            style: TextStyle(fontSize: 12, color: AtlasPalette.slate),
+          ),
+        ),
+        Text(
+          formatOtpGroups(state.code),
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w600,
+            letterSpacing: 2,
+            color: urgent ? AtlasPalette.amber : AtlasPalette.ink,
+            fontFeatures: AtlasTypography.tabularFigures,
+          ),
+        ),
+        const Spacer(),
+        SizedBox(
+          width: 22,
+          height: 22,
+          child: Stack(
+            alignment: Alignment.center,
+            children: <Widget>[
+              CircularProgressIndicator(
+                value: state.progress,
+                strokeWidth: 2,
+                color: urgent ? AtlasPalette.amber : AtlasPalette.mint,
+                backgroundColor: AtlasPalette.rimIce.withValues(alpha: 0.4),
+              ),
+              Text(
+                '${state.remainingSeconds}',
+                style: const TextStyle(
+                  fontSize: 8,
+                  fontWeight: FontWeight.w600,
+                  color: AtlasPalette.slate,
+                ),
+              ),
+            ],
+          ),
+        ),
+        IconButton(
+          tooltip: '复制验证码',
+          onPressed: () => ref.read(clipboardGuardProvider)?.copy(state.code),
+          icon: const Icon(Icons.copy_rounded, size: 17),
+          visualDensity: VisualDensity.compact,
+        ),
+      ],
+    );
+  }
 }

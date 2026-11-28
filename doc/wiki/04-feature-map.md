@@ -36,12 +36,16 @@
 ![卡片背面与复制倒计时](assets/phase3-card-back.png)
 
 ### F3 星图与核销
-* `lib/features/constellation/`：`ConstellationPage`、`ConstellationPainter`、`PassportNode`、`AppNode`、`MigrationSheet`、`BlastRadiusController`。
-* Repository：`ConstellationRepository`（单条聚合查询 + 写操作）。
+* `lib/features/constellation/`：`ConstellationPage`、`ConstellationPainter`、`ConstellationGraph`、`ConstellationLayout`、`_PassportPanel`、`_MigrationSheet`、`PassportEditorSheet`。
+* Repository：`ConstellationRepository`（三流合并 + 写操作）。
+
+![星图与核销变色](assets/phase4-constellation.png)
 
 ### F4 密码生成器与 2FA
-* `lib/features/authenticator/`：`PasswordGeneratorPage`、`EntropyMeter`、`TotpListView`、`TotpRing`、`OtpQrScanner`。
-* `lib/core/security/totp.dart`：RFC 6238（HMAC-SHA1，30s，6 位）。
+* `lib/features/authenticator/`：`ToolsPage`、`PasswordGeneratorPanel`、`AuthenticatorPanel`。
+* `lib/core/security/totp.dart`：RFC 6238（HMAC-SHA1，30s，6 位，3+3 分组）。
+
+![密码生成器](assets/phase4-tools.png)
 
 ### F5 晴雨表
 * `lib/features/elevation/`：`ElevationPage`、`WeatherCard`、`RemediationQueue`。

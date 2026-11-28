@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/database/vault_database.dart';
 import '../../../core/security/account_mask.dart';
+import '../../../core/security/totp.dart';
 import '../../../core/theme/atlas_palette.dart';
 import '../../../core/theme/atlas_typography.dart';
 import '../../../shared/glass/glass_island.dart';
@@ -45,6 +46,9 @@ class _EditAccountPageState extends ConsumerState<EditAccountPage> {
   late final TextEditingController _notes = TextEditingController(
     text: widget.account?.notes ?? '',
   );
+  late final TextEditingController _totp = TextEditingController(
+    text: widget.account?.totpSecret ?? '',
+  );
 
   late AuthMethod _method = AuthMethod.fromDb(widget.account?.authMethod);
   late bool _pinned = (widget.group?.group.isPinned ?? 0) == 1;
@@ -62,6 +66,7 @@ class _EditAccountPageState extends ConsumerState<EditAccountPage> {
     _username.dispose();
     _password.dispose();
     _notes.dispose();
+    _totp.dispose();
     super.dispose();
   }
 
@@ -83,6 +88,21 @@ class _EditAccountPageState extends ConsumerState<EditAccountPage> {
       _busy = true;
       _error = null;
     });
+    String? totpSecret;
+    final String rawTotp = _totp.text.trim();
+    if (rawTotp.isNotEmpty) {
+      final String? parsed = rawTotp.startsWith('otpauth://')
+          ? TotpConfig.parseUri(rawTotp)?.secretBase32
+          : normalizeBase32(rawTotp);
+      if (parsed == null || !isValidBase32(parsed)) {
+        setState(() {
+          _busy = false;
+          _error = '2FA 密钥不是合法的 Base32 / otpauth 链接';
+        });
+        return;
+      }
+      totpSecret = parsed;
+    }
     try {
       final String? password = _password.text.isEmpty ? null : _password.text;
       final String? username = _username.text.trim().isEmpty
@@ -103,6 +123,7 @@ class _EditAccountPageState extends ConsumerState<EditAccountPage> {
           username: username,
           password: password,
           notes: notes,
+          totpSecret: totpSecret,
         );
       } else if (_isAddingToGroup) {
         await repository.addAccount(
@@ -114,6 +135,7 @@ class _EditAccountPageState extends ConsumerState<EditAccountPage> {
           username: username,
           password: password,
           notes: notes,
+          totpSecret: totpSecret,
         );
       } else {
         final AppPickerResult? selection = widget.selection;
@@ -133,6 +155,7 @@ class _EditAccountPageState extends ConsumerState<EditAccountPage> {
           username: username,
           password: password,
           notes: notes,
+          totpSecret: totpSecret,
           isPinned: _pinned,
         );
       }
@@ -264,6 +287,14 @@ class _EditAccountPageState extends ConsumerState<EditAccountPage> {
                                   size: 20,
                                 ),
                               ),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          TextField(
+                            controller: _totp,
+                            decoration: const InputDecoration(
+                              labelText: '2FA 密钥（可选）',
+                              hintText: 'Base32 或 otpauth:// 链接',
                             ),
                           ),
                           const SizedBox(height: 8),
