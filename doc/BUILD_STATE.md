@@ -12,7 +12,7 @@
 | 0 工具链武装 | Tooling Scout | ✅ 完成 | MCP ×4、Skill ×5（双写）、门禁脚本、Wiki 骨架 |
 | 1 脚手架与安全存储 | Architect + Android Native | ✅ 完成 | SQLCipher 加密库、双金库密钥体系、SecureBuffer、FLAG_SECURE、初始化/解锁页 |
 | 2 设计系统与着色器 | Shader & UI Craft | ✅ 完成 | 排版/动效/Ambient Tint、`liquid_glass.frag`、`LiquidGlassCard`、晨雾画布 |
-| 3 卡包与原生快捷呼出 | Core Feature + Android Native | ⬜ 未开始 | 三级 Logo、堆叠/轮播、3D 翻转、多小号、Autofill、Quick Tile |
+| 3 卡包与原生快捷呼出 | Core Feature + Android Native | ✅ 完成 | 三级 Logo、堆叠/聚焦、3D 翻转、多小号、编辑表单、Autofill、速查磁贴 |
 | 4 星图与安全工具 | Core Feature | ⬜ 未开始 | 双环星图、Blast Radius、核销清单、TOTP、密码生成器 |
 | 5 容灾与小组件 | Architect + Android Native | ⬜ 未开始 | `.atlas` 备份、Air-Bridge、晴雨表、应急卡 PDF、桌面小组件 |
 | 6 六维审计 | QA & Audit | ⬜ 未开始 | `AUDIT_REPORT.md`、APK 构建验收 |
@@ -146,13 +146,52 @@ SQLCipher 打开序列（必须保持顺序）：`PRAGMA key = "x'…'"` → `ci
 | :--- | :--- | :--- |
 | `sensors_plus` | 7.1.1 | 加速度计 → 陀螺仪倾角扫光（33ms 采样，仅聚焦卡片订阅） |
 
+### 4.8 卡包与原生能力（Phase 3）
+
+| 文件 | 契约 |
+| :--- | :--- |
+| `lib/features/wallet/domain/wallet_models.dart` | `AuthMethod` / `IconSourceType` 枚举（DB 值往返）、`WalletGroup`、`parseHexColor` / `toHexColor` |
+| `lib/features/wallet/data/wallet_repository.dart` | `watchGroups()`（JOIN + 置顶排序）、`createGroupWithAccount`、`addAccount`、`updateAccount`、`deleteAccount`、`deleteGroup`、`togglePinned`、`exportAutofillEntries()` |
+| `lib/features/wallet/application/wallet_providers.dart` | `vaultDatabaseProvider`、`walletRepositoryProvider`、`walletGroupsProvider`、`walletQueryProvider`、`filteredWalletProvider`、`clipboardGuardProvider`、`installedAppsProvider`、`appIconProvider` |
+| `lib/features/wallet/presentation/wallet_page.dart` | 堆叠卡包（`itemExtent = 卡高×28%` + `OverflowBox`）、搜索、底部玻璃岛 |
+| `lib/features/wallet/presentation/bank_card.dart` | `BankCardFront`、`FlipBankCard`（Y 轴 420ms）、背面 `_SecretRow`（30s 环形倒计时） |
+| `lib/features/wallet/presentation/card_focus_page.dart` | 横向 PageView 切小号、长按扇形展开、编辑/删除入口 |
+| `lib/features/wallet/presentation/edit_account_page.dart` | 新建/编辑/追加小号、强度条、置顶、删除 |
+| `lib/features/wallet/presentation/app_picker_sheet.dart` | 整页应用选择器（含手动输入），品牌色优先、未知名才解码图标 |
+| `lib/shared/brand/app_logo.dart` | 三级 Logo：本机图标 → 品牌色徽章 → 玻璃首字母 |
+| `lib/shared/brand/brand_color_pack.dart` | 30 个真实品牌主色 |
+| `lib/shared/brand/dominant_color.dart` | 饱和度加权主色相提取（32×32 采样） |
+| `lib/core/security/account_mask.dart` | `maskAccount()`、`estimatePasswordStrength()`、`passwordStrengthLabel()` |
+| `lib/core/platform/installed_apps_bridge.dart` | `listInstalledApps` / `loadIcon` / `currentForegroundPackage` |
+| `lib/core/platform/autofill_bridge.dart` | `updateCache(entries)` / `clearCache()` |
+
+原生：
+* `packages/InstalledAppsBridge.kt`：LAUNCHER 枚举 + 图标 PNG 缓存（`filesDir/app_icons`）。
+* `autofill/AutofillCache.kt` + `autofill/AtlasAutofillService.kt` + `autofill/AutofillBridge.kt`：
+  仅内存缓存，解锁推送、锁定清空；数据集上限 5，不接管 `onSaveRequest`。
+* `tile/AtlasQuickTileService.kt` + `tile/QuickOverlayActivity.kt`：
+  磁贴 → 透明浮窗 → 生物识别 → 展示前 6 条 → 复制并 30s 清理。
+* `MainActivity` 生命周期内注册/释放 `InstalledAppsBridge` 与 `AutofillBridge`。
+
+### 4.9 依赖（Phase 3）
+
+无新增依赖（`uuid`、`sensors_plus` 已在 Phase 1/2 引入）。
+
 ---
 
 ## 5. Riverpod Provider 注册表
 
 | Provider | 类型 | 所在文件 | 状态 |
 | :--- | :--- | :--- | :--- |
-| `vaultControllerProvider` | `NotifierProvider<VaultController, VaultUiState>` | `lib/app/vault_controller.dart` | ✅ 已实现 |
+| `vaultControllerProvider` | `NotifierProvider<VaultController, VaultUiState>` | `lib/app/vault_controller.dart` | ✅ |
+| `vaultDatabaseProvider` | `Provider<VaultDatabase?>` | `lib/features/wallet/application/wallet_providers.dart` | ✅ |
+| `walletRepositoryProvider` | `Provider<WalletRepository?>` | 同上 | ✅ |
+| `walletGroupsProvider` | `StreamProvider<List<WalletGroup>>` | 同上 | ✅ |
+| `walletQueryProvider` | `NotifierProvider<WalletQueryController, String>` | 同上 | ✅ |
+| `filteredWalletProvider` | `Provider<AsyncValue<List<WalletGroup>>>` | 同上 | ✅ |
+| `clipboardGuardProvider` | `Provider<ClipboardGuard?>` | 同上 | ✅ |
+| `installedAppsProvider` | `FutureProvider<List<InstalledAppInfo>>` | 同上 | ✅ |
+| `appIconProvider` | `FutureProvider.family<Uint8List?, String>` | 同上 | ✅ |
 
 > 决策：会话控制器使用手写 `NotifierProvider`（ADR-013），不使用 `riverpod_generator`；`riverpod_annotation/generator` 因此尚未加入依赖。
 
@@ -243,6 +282,19 @@ adb -s 192.168.10.10:34057 install -r build/app/outputs/flutter-apk/app-debug.ap
 | 视觉验收 | QA 构建截图：晨雾画布、玻璃面板、触摸点局部冰蓝光晕、文字清晰；`ATLAS_ALLOW_SCREENSHOTS` 仅用于该次构建 |
 | 防截屏回归 | 恢复普通构建后 `adb screencap` 再次全黑（9 KB），确认截图开关不持久化 |
 
+### 9.2 Phase 3 验收证据
+
+| 项目 | 结果 |
+| :--- | :--- |
+| `flutter analyze --fatal-infos` | **0 issue** |
+| `flutter test` | **33/33 通过**（新增卡包仓储 CRUD、脱敏/强度、枚举往返、编辑页布局回归） |
+| APK 构建 | 成功；原生服务在 `dumpsys package` 中带正确权限注册 |
+| 真机建卡 | 应用选择器 → 手动输入 → 保存，卡包出现 GitHub 卡片（玻璃徽章 G、独立密码徽章、`oc****at`） |
+| 聚焦与翻转 | 聚焦页按 1.586:1 展示；轻点后背面显示完整账号、密码掩码、复制按钮 |
+| 复制倒计时 | 点击复制出现薄荷色环形 `29` 秒倒计时，30 秒后自动清理剪贴板 |
+| 自动填充/磁贴 | `AtlasAutofillService`（BIND_AUTOFILL_SERVICE）与 `AtlasQuickTileService`（BIND_QUICK_SETTINGS_TILE）均已注册 |
+| 防截屏 | 普通构建 `screencap` 全黑（9087 B），QA 构建可截图 |
+
 ---
 
 ## 10. 风险与待决事项
@@ -260,6 +312,10 @@ adb -s 192.168.10.10:34057 install -r build/app/outputs/flutter-apk/app-debug.ap
 | R9 | 近白背景下加光着色器不可见 | ✅ 已解决 | 改为局部冷调折射带（ADR-016） |
 | R10 | QA 截图开关可能遗留关闭防截屏 | ✅ 已解决 | 关闭仅当次会话生效，不落盘（ADR-018），并已回归验证 |
 | R11 | 聚焦态双层着色器在低端机的开销 | ⚠️ 待压测 | Phase 6 用 profile 模式测 FrameTiming；必要时把上层强度层降为静态渐变 |
+| R12 | 背面 3D `Transform` 下无障碍语义坐标偏移 | ⚠️ 已知 | 视觉与点击正常；TalkBack 定位可能偏移，Phase 6 评估改用 2D 翻转或显式 Semantics |
+| R13 | Autofill 与速查磁贴仅完成注册验证 | ⚠️ 未端到端 | 需用户在系统设置中启用 Atlas 自动填充/添加磁贴后复测 |
+| R14 | 多小号扇形展开仅代码路径验证 | ⚠️ 未真机 | 模拟器仅建 1 个账号；Phase 6 补第二小号验收 |
+| R15 | 模拟器可枚举应用很少 | ℹ️ 环境限制 | 手动输入路径已覆盖；真机图标提取由 PackageManager 桥保证 |
 
 ---
 
@@ -270,3 +326,4 @@ adb -s 192.168.10.10:34057 install -r build/app/outputs/flutter-apk/app-debug.ap
 | 2026-11-28 | 0 | 建立账本；登记工具链、命名裁决、依赖目标版本、风险 R1–R5 |
 | 2026-11-28 | 1 | 落地 SQLCipher 加密库与双金库密钥体系、SecureBuffer、剪贴板守卫、FLAG_SECURE、初始化/解锁/卡包骨架；真机验收通过；补充 R6–R8 |
 | 2026-11-28 | 2 | 建立排版/动效/Ambient Tint 令牌；`liquid_glass.frag`（水波 + 陀螺仪扫光）落地并在真机加载；`LiquidGlassCard` 双层玻璃；晨雾画布；修复截图开关持久化缺陷；补充 R9–R11 |
+| 2026-11-29 | 3 | 卡包数据层与仓储、堆叠/聚焦/翻转、多小号胶囊、编辑表单、三级 Logo；PackageManager 桥、AutofillService、速查磁贴与透明浮窗；真机建卡与复制倒计时验收；补充 R12–R15 |

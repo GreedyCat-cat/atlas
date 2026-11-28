@@ -3,6 +3,8 @@ package com.atlas.vault
 import android.os.Build
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
+import com.atlas.vault.autofill.AutofillBridge
+import com.atlas.vault.packages.InstalledAppsBridge
 import com.atlas.vault.platform.LifecycleBridge
 import com.atlas.vault.security.SecurityBridge
 
@@ -16,17 +18,34 @@ class MainActivity : FlutterFragmentActivity() {
 
     private lateinit var securityBridge: SecurityBridge
     private lateinit var lifecycleBridge: LifecycleBridge
+    private lateinit var installedAppsBridge: InstalledAppsBridge
+    private lateinit var autofillBridge: AutofillBridge
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
 
         securityBridge = SecurityBridge(this, flutterEngine.dartExecutor.binaryMessenger)
         lifecycleBridge = LifecycleBridge(this, flutterEngine.dartExecutor.binaryMessenger)
+        installedAppsBridge = InstalledAppsBridge(
+            this,
+            flutterEngine.dartExecutor.binaryMessenger,
+        )
+        autofillBridge = AutofillBridge(this, flutterEngine.dartExecutor.binaryMessenger)
 
         applyFlagSecure(securityBridge.isFlagSecureEnabled())
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             setRecentsScreenshotEnabled(false)
         }
+    }
+
+    override fun onDestroy() {
+        if (::installedAppsBridge.isInitialized) {
+            installedAppsBridge.dispose()
+        }
+        if (::autofillBridge.isInitialized) {
+            autofillBridge.dispose()
+        }
+        super.onDestroy()
     }
 
     private fun applyFlagSecure(enabled: Boolean) {

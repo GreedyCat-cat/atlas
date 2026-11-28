@@ -48,10 +48,10 @@
 ## 4. AutofillService 行为
 
 1. 解析 `AssistStructure`，收集用户名/密码字段（`autofillHints` + `inputType`）。
-2. 金库未解锁 → 返回带认证 `IntentSender` 的空响应。
-3. 已解锁 → 按 `webDomain` / `packageName` 匹配 `app_groups`，命中多小号时返回多数据集。
-4. 只填用户名与密码；2FA 不自动填。
-5. 每次填充写 `security_audit_logs(event_type='AUTOFILL')`。
+2. 金库未解锁 → 返回空响应；已解锁 → 按包名匹配内存缓存 `AutofillCache`。
+3. 命中多小号时返回多个数据集（上限 5），标题为「别名 · 脱敏账号」。
+4. 只填用户名与密码；`onSaveRequest` 明确不接管，避免系统回写明文。
+5. 缓存仅存在于进程内：Dart 解锁后 `atlas/autofill.updateCache` 推送，锁定时 `clearCache`。
 
 ## 5. Quick Tile / Overlay
 

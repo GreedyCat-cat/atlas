@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/database/vault_database.dart';
+import '../core/platform/autofill_bridge.dart';
 import '../core/platform/lifecycle_bridge.dart';
 import '../core/platform/security_bridge.dart';
 import '../core/security/clipboard_guard.dart';
@@ -93,6 +94,9 @@ final class VaultController extends Notifier<VaultUiState> {
   bool _disposed = false;
 
   VaultDatabase? get database => _database;
+
+  /// 供卡包复制密码等操作复用同一个 30 秒清理计时器。
+  ClipboardGuard? get clipboardGuard => _clipboard;
 
   @override
   VaultUiState build() {
@@ -310,6 +314,7 @@ final class VaultController extends Notifier<VaultUiState> {
       platformBridge: _security,
       clearAfter: Duration(seconds: clipboardSeconds),
     );
+    await _syncAutofillCache(database);
     _failedAttempts = 0;
     _emit(
       VaultUiState(
@@ -355,6 +360,7 @@ final class VaultController extends Notifier<VaultUiState> {
     await _clipboard?.purgeIfOwned();
     _clipboard?.dispose();
     _clipboard = null;
+    await AutofillBridge().clearCache();
     final database = _database;
     _database = null;
     if (database != null) {
@@ -362,6 +368,36 @@ final class VaultController extends Notifier<VaultUiState> {
     }
     _session?.close();
     _session = null;
+  }
+
+  /// 解锁后把「包名 → 账号/密码」的内存副本推给原生自动填充与速查浮窗。
+  Future<void> _syncAutofillCache(VaultDatabase database) async {
+    try {
+      final groups = await database.select(database.appGroups).get();
+      final accounts = await database.select(database.accountEntries).get();
+      final byId = <String, AppGroupRow>{
+        for (final AppGroupRow group in groups) group.id: group,
+      };
+      final entries = <AutofillEntry>[];
+      for (final AccountEntryRow account in accounts) {
+        final AppGroupRow? group = byId[account.appGroupId];
+        final String? packageName = group?.packageName;
+        if (group == null || packageName == null || packageName.isEmpty) {
+          continue;
+        }
+        entries.add(
+          AutofillEntry(
+            packageName: packageName,
+            alias: '${group.appName} · ${account.accountAlias}',
+            username: account.usernameOrAccount,
+            password: account.encryptedPassword,
+          ),
+        );
+      }
+      await AutofillBridge().updateCache(entries);
+    } catch (_) {
+      // 自动填充是可选能力，同步失败不影响解锁。
+    }
   }
 
   void _emit(VaultUiState next) {

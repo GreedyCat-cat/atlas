@@ -26,10 +26,14 @@
 * `lib/core/backup/emergency_card_pdf.dart`：A4 PDF（恢复二维码 + 提示栏 + 保管指引）。
 
 ### F2 卡包与 Logo 引擎
-* `lib/features/wallet/presentation/`：`WalletStackView`、`WalletCarouselView`、`BankCardView`、`FlipCard`、`AccountSwitcherCapsule`、`FanOutOverlay`。
-* `lib/features/wallet/domain/`：`AppGroup`、`AccountEntry`、`AuthMethodBadge`。
+* `lib/features/wallet/presentation/`：`WalletPage`（堆叠）、`CardFocusPage`（聚焦/翻转/扇形）、`BankCardFront`、`FlipBankCard`、`EditAccountPage`、`AppPickerPage`。
+* `lib/features/wallet/domain/`：`AppGroupRow`、`AccountEntryRow`、`AuthMethod`。
 * `lib/core/platform/`：`InstalledAppsBridge`（PackageManager）。
-* Logo 三级：`InstalledAppIconSource` → `BuiltinPackIconSource`（assets/brand_icons）→ `MonogramIconSource`。
+* Logo 三级：本机图标（`appIconProvider`）→ 品牌色徽章（`brand_color_pack.dart`）→ 玻璃首字母徽章（`MonogramBadge`）。
+
+![卡包主视图](assets/phase3-wallet.png)
+
+![卡片背面与复制倒计时](assets/phase3-card-back.png)
 
 ### F3 星图与核销
 * `lib/features/constellation/`：`ConstellationPage`、`ConstellationPainter`、`PassportNode`、`AppNode`、`MigrationSheet`、`BlastRadiusController`。
