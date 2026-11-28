@@ -15,7 +15,7 @@
 | 3 卡包与原生快捷呼出 | Core Feature + Android Native | ✅ 完成 | 三级 Logo、堆叠/聚焦、3D 翻转、多小号、编辑表单、Autofill、速查磁贴 |
 | 4 星图与安全工具 | Core Feature | ✅ 完成 | 双环星图、级联半径、核销清单、TOTP、密码生成器、三视图主壳 |
 | 5 容灾与小组件 | Architect + Android Native | ✅ 完成 | `.atlas` 备份/恢复、CSV 导入、滚动快照、Air-Bridge、晴雨表、应急卡 PDF、2×2/4×2 小组件、CDN 公告 |
-| 6 六维审计 | QA & Audit | ⬜ 未开始 | `AUDIT_REPORT.md`、APK 构建验收 |
+| 6 六维审计 | QA & Audit | ✅ 完成 | `AUDIT_REPORT.md`、六维证据、8 项修复、debug/profile APK 构建验收 |
 
 ---
 
@@ -378,6 +378,24 @@ adb -s 192.168.10.10:34057 install -r build/app/outputs/flutter-apk/app-debug.ap
 
 ---
 
+### 9.5 Phase 6 验收证据
+
+| 项目 | 结果 |
+| :--- | :--- |
+| `flutter analyze --fatal-infos` | **0 issue** |
+| `flutter test` | **63/63 通过** |
+| `flutter build apk --debug` | 成功，226,155,700 B；`app-debug.apk` |
+| `flutter build apk --profile` | 成功，97.2 MB（用于帧分析） |
+| FLAG_SECURE 回归 | 普通构建 `adb screencap` 9,087 B 纯黑；竖屏锁定后旋转设置仍为 `ROTATION_0` |
+| 数据库密文 | 库头 16B `3c e0 dc 2d …`，非 SQLite 明文 |
+| 备份密文 | 109,772 B 文件 ASCII 扫描无 `atlas_demo` / 口令 / JSON 字段 |
+| 恢复端到端 | PID 28452 → 28713，解锁后仅剩备份内 2 张卡 |
+| 工具链隔离 | 项目内 `.mcp.json`、`.claude/skills`、`.cursor/*`；`~/.claude`、`~/.cursor`、`~/.trae` 均不存在 |
+| 六维报告 | `doc/AUDIT_REPORT.md`：安全 A / 性能 B+（条件）/ 美学 A- / 权限 A / 工具链 A / 容错 A-；修复 8 项 |
+| 性能限制 | 测试屏 `renderFrameRate 60.000004`，120 fps 无法在本环境验证（R24） |
+
+---
+
 ## 10. 风险与待决事项
 
 | # | 风险 | 状态 | 应对 |
@@ -405,6 +423,7 @@ adb -s 192.168.10.10:34057 install -r build/app/outputs/flutter-apk/app-debug.ap
 | R21 | 应急恢复卡字段为英文 | ℹ️ 设计裁决 | `pdf` 内置 Helvetica，无中文字形；二维码不含主密码（ADR-022） |
 | R22 | CDN 公告默认关闭，图标包同步未实现 | ℹ️ 设计裁决 | `ATLAS_CDN_MANIFEST` 未注入即完全离线；图标仍走本机 PackageManager（ADR-023） |
 | R23 | 快照只在锁定后生成 | ℹ️ 已裁决 | 进程被杀会丢失上次锁定后的改动；跨设备真源仍是 `.atlas` 备份（ADR-019） |
+| R24 | 120 fps 未在目标刷新率验证 | ⚠️ 待复测 | 测试屏仅 60Hz；设计上无模糊/持续动画，需 120Hz 真机 profile + FrameTiming |
 
 ---
 
@@ -418,5 +437,6 @@ adb -s 192.168.10.10:34057 install -r build/app/outputs/flutter-apk/app-debug.ap
 | 2026-11-29 | 3 | 卡包堆叠/聚焦、3D 翻转、多小号、应用选择器、自动填充缓存、速查磁贴 |
 | 2026-11-29 | 4 | 星图双环/二跳爆炸半径/核销、TOTP、密码生成器、工具页；补充 R12–R17 |
 | 2026-11-29 | 5 | `.atlas` 加密备份/恢复、CSV 导入、应急卡 PDF、Air-Bridge、晴雨表、5 份滚动快照、2×2/4×2 小组件、CDN 公告；修复锁定时 Drift 关闭卡死与恢复后页面残留；补充 R18–R23 |
+| 2026-11-29 | 6 | 六维审计与 8 项修复（快照时序、close 超时、恢复重启、Overlay 遮罩、根路由弹栈、释放幂等、SAF 64MiB、竖屏锁定）；生成 `AUDIT_REPORT.md`；补 R24 |
 | 2026-11-29 | 3 | 卡包数据层与仓储、堆叠/聚焦/翻转、多小号胶囊、编辑表单、三级 Logo；PackageManager 桥、AutofillService、速查磁贴与透明浮窗；真机建卡与复制倒计时验收；补充 R12–R15 |
 | 2026-11-29 | 4 | 双环星图与冲击波半径、换号核销清单、通行证 CRUD 与绑定；RFC 6238 TOTP、密码生成器、三视图主壳；真机验证连线与核销变色；补充 R16–R17 |

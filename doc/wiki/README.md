@@ -6,12 +6,12 @@
 
 | 页面 | 内容 | 主要负责人 | 最近更新 |
 | :--- | :--- | :--- | :--- |
-| [01 领域模型](01-domain-model.md) | 表结构、枚举、实体关系、派生指标 | Architect | Phase 0 |
-| [02 安全模型](02-security-model.md) | 威胁模型、密钥层级、双金库、`.atlas`、内存卫生 | Architect | Phase 0 |
-| [03 设计系统](03-design-system.md) | 色板、字体、玻璃配方、几何、动效、性能分层 | Shader & UI | Phase 0 |
-| [04 功能地图](04-feature-map.md) | F1–F6 → 页面 / 路由 / Provider / 状态 | Orchestrator | Phase 0 |
-| [05 原生桥接](05-native-bridge.md) | 通道契约、Kotlin 组件、权限 | Android Native | Phase 0 |
-| [06 决策日志](06-decision-log.md) | ADR：为什么这样选 | Orchestrator | Phase 0 |
+| [01 领域模型](01-domain-model.md) | 表结构、枚举、实体关系、派生指标 | Architect | Phase 4 |
+| [02 安全模型](02-security-model.md) | 威胁模型、密钥层级、双金库、`.atlas`、内存卫生 | Architect | Phase 5 |
+| [03 设计系统](03-design-system.md) | 色板、字体、玻璃配方、几何、动效、性能分层 | Shader & UI | Phase 2 |
+| [04 功能地图](04-feature-map.md) | F1–F6 → 页面 / 路由 / Provider / 状态 | Orchestrator | Phase 5 |
+| [05 原生桥接](05-native-bridge.md) | 通道契约、Kotlin 组件、权限 | Android Native | Phase 5 |
+| [06 决策日志](06-decision-log.md) | ADR：为什么这样选 | Orchestrator | Phase 5 |
 
 ## 相关文档
 
@@ -19,6 +19,7 @@
 * [总控指令](../atlas_vibe_coding_prompt.md) — 阶段划分与 Agent 边界
 * [工具链清单](../TOOLING_MANIFEST.md) — 环境、MCP、Skill
 * [构建状态账本](../BUILD_STATE.md) — 当前进度与已落地契约
+* [六维审计报告](../AUDIT_REPORT.md) — Phase 6 安全 / 性能 / 美学 / 权限 / 工具链 / 容错
 
 ## 术语表
 

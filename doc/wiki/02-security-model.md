@@ -54,7 +54,9 @@ unlock(input):
 
 * `SecureBuffer`：持有 `Uint8List`，`destroy()` 执行 `fillRange(0, len, 0)` 并置空引用；`use<T>()` 保证异常路径也销毁。
 * 锁定条件：退后台超过 `auto_lock_seconds`（60s）、手动锁定、连续 5 次解锁失败、系统时间大幅回拨。
-* 锁定动作顺序：停剪贴板计时 → 销毁全部 SecureBuffer → 关闭 Drift executor → 清空文件缓存句柄 → 导航至解锁页。
+* 锁定动作顺序：停剪贴板计时 → 清原生剪贴板/自动填充缓存 → 关闭 Drift executor（3s 超时兜底）→ 销毁 SecureBuffer/DEK → 弹回根路由 → 解锁页。
+* 锁定后复制已关闭的主库与密钥信封到私有快照目录，滚动保留 5 份。
+* 恢复备份：替换数据库与信封文件后经 `atlas/app.restart` 重启进程，确保旧句柄与内存密钥彻底消失。
 * 禁止：`print` 密钥、把明文密码放进 `Map<String, dynamic>`、用 `String` 拼接密钥、把 DEK 写进日志或异常。
 
 ## 5. `.atlas` 容器
@@ -68,9 +70,9 @@ unlock(input):
 | 33 | N | AES-256-GCM 密文 + 16B AuthTag |
 
 * AAD = `magic || version`（防头部篡改/降级）。
-* 载荷为 JSON 容器：`format/schema/kind/db(base64)/icons/createdAt`。
-* 分块（64KiB/块）加解密，避免大库整块驻留。
-* 解密失败统一报「口令错误或文件损坏」。
+* 载荷为 JSON 容器：`format/schema/kind/db(base64)/envelope(base64)/icons/createdAt`。
+* 整体加解密（单文件上限 64 MiB，SAF 读取时强制）；数据库先 `VACUUM INTO` 临时库，再读入载荷。
+* 解密失败统一报「口令错误或文件损坏」；错误口令不会改动现库。
 
 ## 6. 剪贴板与防窥
 
@@ -80,10 +82,17 @@ unlock(input):
 
 ## 7. 本地快照
 
-* SAF 目录授权后写入 `Documents/Atlas_Backups/`，每次增删改静默生成一份，滚动保留 5 份。
-* 快照本身即 `.atlas` 加密容器；无 SAF 授权时退化为应用私有目录（`filesDir/backups`）。
-* 写失败不得阻断业务操作，仅记录到 `security_audit_logs`。
+* 每次**锁定后**把已关闭的 `atlas_vault*.db` 与对应 `atlas_vault*.key` 复制到 `files/vault/snapshots/atlas_<时间戳>.db(.key)`，滚动保留 5 份。
+* 快照仍是 SQLCipher 密文 + 被 KEK 封装的 DEK，与在线库同等保护；恢复需主密码。
+* 不在解锁时对活动库执行 `VACUUM`（Drift 流订阅活跃时可能导致 close 挂起）；关闭超时则跳过本次快照。
+* 进程被直接杀死会丢失上次锁定后的改动；跨设备真源仍是手动 `.atlas` 备份。
 
-## 8. 审计事件（`security_audit_logs`）
+## 8. Air-Bridge
+
+* 接收方展示一次性配对码：`{v, ip, port, pub}` Base64Url；发送方粘贴后连接。
+* 双方临时 X25519 → `SHA-256(sharedSecret)` → AES-256-GCM；帧格式为 4B 大端长度 + 载荷。
+* 不广播设备信息、不做服务发现；5 分钟无连接自动关闭。
+
+## 9. 审计事件（`security_audit_logs`）
 
 `UNLOCK_SUCCESS`、`UNLOCK_FAILURE`、`VAULT_LOCK`、`COPY_SECRET`、`BACKUP_EXPORT`、`BACKUP_RESTORE`、`CSV_IMPORT`、`LINK_UNLINKED`、`SCREENSHOT_BLOCKED`。仅存事件类型与主体 id，不存明文。
