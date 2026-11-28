@@ -120,3 +120,9 @@ flutter build apk --debug --dart-define=ATLAS_ALLOW_SCREENSHOTS=true
 
 * 仅在 `kDebugMode` 且显式传入该 define 时调用 `setFlagSecure(false)`；
 * 原生侧**不持久化**关闭状态，进程重启即恢复防截屏（ADR-018）。
+
+### 9.4 真机视觉参考
+
+![Phase 2 解锁页：晨雾画布 + 玻璃面板 + 触摸水波](assets/phase2-unlock-glass.png)
+
+> SM G9900 / Android 15，QA 构建（截图开关仅当次生效）。触摸面板上沿时可见局部冰蓝水波光晕。
