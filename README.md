@@ -1,5 +1,18 @@
 # Atlas · 数字身份星图与液态玻璃金库
 
+<p align="center">
+  <b>简体中文</b> ·
+  <a href="README.en.md">English</a> ·
+  <a href="README.ja.md">日本語</a> ·
+  <a href="README.ko.md">한국어</a> ·
+  <a href="README.es.md">Español</a> ·
+  <a href="README.fr.md">Français</a> ·
+  <a href="README.de.md">Deutsch</a> ·
+  <a href="README.pt.md">Português</a> ·
+  <a href="README.ru.md">Русский</a> ·
+  <a href="README.ar.md">العربية</a>
+</p>
+
 > 一款纯本地离线、零云端依赖的 Android 账号管理器：用**银行卡包**管理每个 App 的多个小号，用**血缘星图**俯瞰手机号 / 邮箱 / 第三方授权背后的全部绑定关系。
 
 [![Flutter](https://img.shields.io/badge/Flutter-3.50.1-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
