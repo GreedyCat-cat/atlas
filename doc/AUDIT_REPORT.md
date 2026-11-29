@@ -41,7 +41,7 @@
 | DEK 封装 | 随机 DEK 由 AES-256-GCM 封装，写入库外 `atlas_vault.key` / `atlas_vault_2.key` | 双金库各自独立信封 |
 | 内存零化 | `SecureBuffer.destroy()` / `session.close()`；解锁失败路径 finally 清零 | 单测覆盖 |
 | 备份容器 | `ATLS` + `0x01` + 16B Salt + 12B Nonce + AES-256-GCM；导出文件 109,772 B，头 `41 54 4C 53 01` | 魔数与版本正确 |
-| 备份是否泄漏明文 | 对 109,772 B 文件做 ASCII 扫描：不含 `atlas_demo`、`Backup2026pass`、`"db"` | **零明文** |
+| 备份是否泄漏明文 | 对 109,772 B 文件做 ASCII 扫描：不含 `atlas_demo`、`********`、`"db"` | **零明文** |
 | 错口令是否破坏现库 | 设备实测：提示「备份口令不正确」，金库仍可用 | 通过 |
 
 ### 1.2 运行时
