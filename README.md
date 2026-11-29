@@ -8,6 +8,7 @@
 [![SQLCipher](https://img.shields.io/badge/SQLCipher-AES--256-0EA5E9)](#安全设计)
 [![Tests](https://img.shields.io/badge/tests-63%20passing-10B981)](#质量门禁)
 [![Offline](https://img.shields.io/badge/network-offline%20by%20default-8B5CF6)](#隐私承诺)
+[![License](https://img.shields.io/badge/license-MIT-0F172A)](LICENSE)
 
 ---
 
@@ -368,7 +369,11 @@ doc/TOOLING_MANIFEST.md
 
 ## 许可证
 
-本仓库当前未附带开源许可证（All rights reserved）。若计划公开发布，请先补充 `LICENSE`（例如 MIT 或 Apache-2.0），并在本节替换为对应说明。
+本项目采用 [MIT License](LICENSE) 开源。
+
+```
+Copyright (c) 2026 小馋猫 (GreedyCat-cat)
+```
 
 ---
 
